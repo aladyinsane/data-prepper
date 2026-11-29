@@ -223,7 +223,7 @@ def check_model(run, code, expect_code, expect_status, expect_ids, expect_rows):
 
 # The merge dataset: visits (left) joined to clinics (right). V4 has a clinic that is not
 # in clinics, V5 has no clinic, and C3 is a clinic no visit uses.
-MERGE_VISITS = "id,clinic,amt\nV1,C1,10\nV2,C1,5\nV3,C2,7\nV4,C9,1\nV5,,3\n"
+MERGE_VISITS = "id,clinic,amt,cost\nV1,C1,10,10.5\nV2,C1,5,4.25\nV3,C2,7,7.5\nV4,C9,1,1.25\nV5,,3,3.5\n"
 MERGE_CLINICS = "clinic,county\nC1,North\nC2,South\nC3,East\n"
 MERGE_CLINICS_DUP = MERGE_CLINICS + "C1,West\n"  # C1 twice: the join must stop
 
@@ -237,13 +237,13 @@ def make_merge_dataset(folder, name, clinics):
         "tables": {
             "visits": {"source": dict(src, path="visits.csv"),
                        "columns": {"id": {"type": "text"}, "clinic": {"type": "text"},
-                                   "amt": {"type": "integer"}}},
+                                   "amt": {"type": "integer"}, "cost": {"type": "number"}}},
             "clinics": {"source": dict(src, path="clinics.csv"),
                         "columns": {"clinic": {"type": "text"}, "county": {"type": "text"}}},
         },
         "merge": [{"left": "visits", "right": "clinics", "on": ["clinic"], "expect": "many_to_one",
                    "columns": ["county"]}],
-        "summarize": [{"table": "visits", "group_by": ["county"], "totals": ["amt"], "name": "amt_by_county"}],
+        "summarize": [{"table": "visits", "group_by": ["county"], "totals": ["amt", "cost"], "name": "amt_by_county"}],
     }
     (folder / "dataset.json").write_text(json.dumps(config), encoding="utf-8")
     (folder / "visits.csv").write_text(MERGE_VISITS, encoding="utf-8", newline="")
@@ -274,27 +274,33 @@ def check_merge(run, code, expect_code):
             problems.append(f"failed checks {failed}, expected the right-side uniqueness check")
         if rows is not None:
             problems.append("merged_visits was written for a join that failed")
-    if code != expect_code:
+    if expect_code != 0 and code != expect_code:  # a passing merge goes on to summarize, which owns the exit code
         problems.append(f"exit code {code}, expected {expect_code}")
     return problems
 
 
-def check_summarize(run):
+def check_summarize(run, code):
     """Compare the summarize report and CSV to the known answers (the county of a visit comes from the merge)."""
     problems = []
     report = json.loads((run.reports_dir / "05-summarize.json").read_text(encoding="utf-8"))
     s = report["summaries"][0]
     if (s["table_read"], s["groups"], s["checked"]) != ("merged_visits", 3, True):
         problems.append(f"summary table/groups/checked {(s['table_read'], s['groups'], s['checked'])}")
-    if [c["status"] for c in s["checks"]] != ["pass", "pass"]:
+    if [c["status"] for c in s["checks"]] != ["pass", "pass", "pass"]:
         problems.append(f"summary checks {[c['status'] for c in s['checks']]}")
+    if code != 0:
+        problems.append(f"exit code {code}, expected 0")
     with open(run.out_dir / "amt_by_county.csv", encoding="utf-8", newline="") as f:
         rows = list(csv.reader(f))
-    if rows != [["county", "rows", "sum_amt"], ["", "2", "4"], ["North", "2", "15"], ["South", "1", "7"]]:
+    if rows != [["county", "rows", "sum_amt", "sum_cost"], ["", "2", "4", "4.75"], ["North", "2", "15", "14.75"],
+                ["South", "1", "7", "7.5"]]:
         problems.append(f"amt_by_county.csv {rows}")
     amt = report["profiles"]["visits"]["columns"]["amt"]
     if amt != {"count": 5, "nulls": 0, "distinct": 5, "min": 1, "max": 10}:
         problems.append(f"profile of amt {amt}")
+    grand = s["grand_totals"]
+    if (grand["sum_amt"], grand["sum_cost"]) != (26, 27.0):  # the integer path and the float path
+        problems.append(f"grand totals {(grand['sum_amt'], grand['sum_cost'])}, expected (26, 27.0)")
     return problems
 
 
@@ -364,7 +370,7 @@ def main():
         make_merge_dataset(g1, "selftest_merge_pass", MERGE_CLINICS)
         g2 = Path(tmp) / "selftest_merge_fail"
         make_merge_dataset(g2, "selftest_merge_fail", MERGE_CLINICS_DUP)
-        problems, sum_problems = [], []
+        problems, sum_problems = [], None
         for folder_, expect in ((g1, 0), (g2, 1)):
             try:
                 code, run = run_quietly(folder_, tmp)
@@ -372,9 +378,12 @@ def main():
                 print(f"FAIL merge: run stopped: {e}")
                 return 1
             problems += check_merge(run, code, expect)
-            if expect == 0:  # the passing dataset goes on to summarize
-                sum_problems += check_summarize(run)
+            if expect == 0 and not problems:  # the passing dataset goes on to summarize
+                sum_problems = check_summarize(run, code)
         print("(the second made-up merge dataset has a duplicate clinic on purpose, so its run stops with exit code 1)")
         report("merge", problems)
-        report("summarize", sum_problems)
+        if sum_problems is None:
+            print("SKIP summarize (the merge part failed, so there is nothing to check)")
+        else:
+            report("summarize", sum_problems)
     return 0 if ok else 1

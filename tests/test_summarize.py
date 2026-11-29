@@ -148,6 +148,26 @@ class ExactSum(unittest.TestCase):
         self.assertLess(len(partials), 40)  # bounded, not one entry per value
 
 
+class SumsCheckScale(SummarizeCase):
+    def test_net_zero_column_passes_the_sums_check(self):
+        # 0.1 + 0.2 - 0.3 nets to 5.5e-17, not 0. The old test measured against that net total and failed.
+        vals = [("a", 0.1), ("b", 0.2), ("c", -0.3), ("a", 1e6), ("b", -1e6)]
+        text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(vals))
+        self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_close_enough_scale(self):
+        ce = summarize.close_enough
+        self.assertTrue(ce(5.5e-17, 0.0, "number", scale=1e6))  # rounding noise next to big values
+        self.assertFalse(ce(1.0, 0.0, "number", scale=1e6))  # a real gap of 1 still fails
+        self.assertFalse(ce(5, 6, "integer", scale=1e6))  # integers stay exact
+        self.assertFalse(ce(1e-3, 0.0, "number"))  # no scale: falls back to the larger value
+
+
 class SqlSummary(SummarizeCase):
     def test_median_with_window_functions(self):
         self.write("summaries/median.sql", MEDIAN_SQL)
