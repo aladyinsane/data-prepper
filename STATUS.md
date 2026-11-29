@@ -8,7 +8,8 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+- [011](chunks/011-nppes-by-config.md): NPPES by config only. Worktree `C:\dev\data-prepper-wt\nppes`, branch `feat/nppes-config`. Run output under `%TEMP%\data-prepper-nppes\`.
+- 013: summarize sums check and the summarize nits (Ready items below, being built together). Worktree `C:\dev\data-prepper-wt\summarize-fixes`, branch `fix/summarize-sums`.
 
 ## Ready
 
