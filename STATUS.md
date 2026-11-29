@@ -4,6 +4,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- Summarize (from 010; say if either should change): (1) `work.db` came to 9.6 times the source text, against the ADR's 3 to 4 times. Default: keep every stage's tables as now. (2) The column profile of NMRC takes 78 s of the 97 s summarize stage. Default: fine as it is.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 - Merge stage, four definition calls built as defaults in 009 (from its check; say if any should change):
@@ -14,7 +15,7 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-- [010](chunks/010-summarize-stage.md): the summarize stage, being built.
+- Nothing. 010 waits on a check and merge (see Done).
 
 ## Ready
 
@@ -28,6 +29,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- [010](chunks/010-summarize-stage.md): the summarize stage. PR open, waiting on check and merge. HCRIS FY2023: default summary 254,458 groups, both checks pass; full five-stage run 5 min 30 s; `work.db` 7.4 GiB (9.6 times the source text).
 - [009](chunks/009-merge-stage.md): the merge stage. [PR #18](https://github.com/aladyinsane/data-prepper/pull/18) merged 2026-11-28 after a fresh qa-peer pass. HCRIS FY2023: `merged_nmrc` 19,574,053 rows, match rate 1.0, 0 unmatched; join 20.5 s.
 - [008](chunks/008-model-stage.md): the model stage. [PR #17](https://github.com/aladyinsane/data-prepper/pull/17) merged 2026-11-25. Both HCRIS checks pass with 0 failing rows.
 - [007](chunks/007-clean-stage.md): the clean stage. [PR #16](https://github.com/aladyinsane/data-prepper/pull/16) merged 2026-11-22.

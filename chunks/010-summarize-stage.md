@@ -1,6 +1,6 @@
 # 010: The summarize stage
 
-- **Status:** Ready, after 009 is merged
+- **Status:** PR open, waiting on check and merge
 - **Who:** agent (a cheaper model is fine)
 - **Goal:** write the grouped summaries each dataset asks for, plus a profile of every column, with counts and sums that are proven to add up.
 - **Inputs:**
@@ -69,18 +69,69 @@ Config errors (exit code 2, before anything runs): an unknown table or column, a
 **HCRIS.** Two summaries. The default kind: NMRC grouped by worksheet, line, and column, with the item value as the total. A SQL one, to prove the route works on real data: the number of reports per provider number from RPT, a structural count and not a methodology choice. Use the column names already in `datasets/hcris/dataset.json`.
 
 - **Done when:**
-  - [ ] On made-up data with totals worked out by hand, the CSV has exactly the expected rows, order, header, and numbers, including a group whose value is null.
-  - [ ] On made-up data, the profile's `count`, `nulls`, `distinct`, `min`, and `max` are right for a text, an integer, a number, and a date column.
-  - [ ] On made-up data, each `fn` gives the hand-worked answer, and nulls are left out of `avg`, `min`, `max`, `count`, and `count_distinct`.
-  - [ ] On made-up data, a SQL summary that works out a median with window functions writes the hand-worked answer, and the report marks it unchecked.
-  - [ ] A summary reads `merged_<table>` when it exists and `model_<table>` when it doesn't (a test for each).
-  - [ ] Each kind of config error gives a one-line message and exit code 2.
-  - [ ] `python -m data_prepper run datasets/hcris --data-root <the fy2023 folder>` runs all five stages and writes five reports. This is the first "Done when" in `PROBLEM.md`.
-  - [ ] The default HCRIS summary has 254,458 groups, the number from the ADR's benchmark, and both checks pass. If the count differs, stop and say so.
-  - [ ] Seconds taken for the full five-stage HCRIS run, and the size of `work.db`, are in the Handoff. This is the first real measure of the ADR's "3 to 4 times" disk estimate.
-  - [ ] `python -m unittest discover tests` and `python -m data_prepper selftest` both pass, with summarize added to selftest.
+  - [x] On made-up data with totals worked out by hand, the CSV has exactly the expected rows, order, header, and numbers, including a group whose value is null.
+  - [x] On made-up data, the profile's `count`, `nulls`, `distinct`, `min`, and `max` are right for a text, an integer, a number, and a date column.
+  - [x] On made-up data, each `fn` gives the hand-worked answer, and nulls are left out of `avg`, `min`, `max`, `count`, and `count_distinct`.
+  - [x] On made-up data, a SQL summary that works out a median with window functions writes the hand-worked answer, and the report marks it unchecked.
+  - [x] A summary reads `merged_<table>` when it exists and `model_<table>` when it doesn't (a test for each).
+  - [x] Each kind of config error gives a one-line message and exit code 2.
+  - [x] `python -m data_prepper run datasets/hcris --data-root <the fy2023 folder>` runs all five stages and writes five reports. This is the first "Done when" in `PROBLEM.md`.
+  - [x] The default HCRIS summary has 254,458 groups, the number from the ADR's benchmark, and both checks pass. If the count differs, stop and say so.
+  - [x] Seconds taken for the full five-stage HCRIS run, and the size of `work.db`, are in the Handoff. This is the first real measure of the ADR's "3 to 4 times" disk estimate.
+  - [x] `python -m unittest discover tests` and `python -m data_prepper selftest` both pass, with summarize added to selftest.
 - **Out of scope:** median or percentile as a built-in `fn` (they go through a SQL summary). Aggregations written in Python. Charts. Excel output. CCRs, per diems, or any other calculation that is a methodology choice.
 
 ## Handoff
 
-(not started)
+Built on branch `feat/010-summarize-stage`. Evidence ran on `fd1b25652415e368098f9a60157e565855d92324`. Commits after it: Handoff and STATUS edits only. 10 of 10 "Done when" boxes met. Nothing loosened. Merge of origin/main: none needed (branch cut from `f38530c`, which was `origin/main`).
+
+Run on: Python 3.14.6, SQLite 3.50.4 (Windows, Harold). Python 3.13 and SQLite 3.45.3 not available here, so untested. Standard library only. SQL used: window functions, `count(DISTINCT)`, `avg/min/max/sum`, all in 3.45.
+
+**Evidence, one per box**
+1. Made-up data, hand-worked totals: `python -m unittest discover tests` gave 200 tests OK (30 new in `tests/test_summarize.py`). `BuiltIn.test_counts_and_sums_with_a_null_group` asserts the exact CSV (header, rows, order, numbers) for seven visits with two in a null county group: `["", 2, 3.0, 5]`, `[N, 3, 15.0, 6]`, `[S, 2, 8.0, 2]`. Other tests: two group columns, default name, totals-then-aggregates column order.
+2. Profile: `test_profile` asserts `count/nulls/distinct/min/max` for a text, an integer, a number and a date column, and that `_file` and `_row` are skipped.
+3. Aggregates: `test_each_aggregate_ignores_nulls` asserts `avg`, `min`, `max`, `count`, `count_distinct` per group against hand-worked values, with nulls present in the averaged, counted and dated columns.
+4. SQL summary: `SqlSummary.test_median_with_window_functions` writes a median per county (`3.0`, `7.5`, `4.0`) with `row_number` and `count() over`; the report has `"checked": false` and no checks. `test_sql_keeps_the_query_order` checks a `desc` order is kept.
+5. Which table: `WhichTable` has a test for `merged_visits` (built-in and SQL plain name both read it, by grouping on a column the merge brought over), one for `model_clinics` (a right-side table never gets a merged table) and one for `model_visits` with no merge.
+6. Config errors: `ConfigErrors` has 17 tests. Each asserts exit 2, one stderr line, and no run folder: unknown table, unknown group, total, and aggregate column, text and date totals, avg of text, unknown fn, mixed kinds, missing SQL file, SQL with two statements / a delete / only a comment, SQL entry with no name, duplicate names (also by case), duplicate output column, bad shapes.
+7. `python -m data_prepper run datasets/hcris --data-root C:\dev\daita\data\bronze\cms-hcris-hospital-2552-10\files\20260928T081652Z_fy2023 --runs <temp>` gave exit 0 and printed five report lines; `reports/` holds `01-load.json` to `05-summarize.json`.
+8. `05-summarize.json`: `nmrc_by_worksheet_line_column` has 254,458 groups (equals the chunk's number, nothing to stop on). Both checks pass (rows: 19,574,053 = rows of `merged_nmrc`; `sum_ITM_VAL_NUM` 307081378082214.6 equals the plain `sum()` within 1e-9). Second path for the group count: `wc -l` of the CSV gave 254,459 lines, one is the header. The SQL summary `reports_per_provider` has 6,046 rows, the same as `count(distinct PRVDR_NUM)` on `model_rpt`, and its counts add up to 6,109 = rows of `model_rpt`.
+9. Full five-stage run: 330 seconds wall (5 min 30 s, the second run, the one on the evidence commit; the first run took 328 s). Stage times from the report timestamps of the first run: load 34 s, clean 163 s, model 14 s, merge 20 s, summarize 97 s (profile of NMRC 78 s, default summary 19 s, SQL 0.01 s). `work.db` is 7,930,949,632 bytes (7.4 GiB). The source text is 824,384,826 bytes (0.82 GB: nmrc 677.7 MB, alpha 146.1 MB, rpt 0.6 MB; the zip is 136.6 MB). That is about 9.6 times the source text, not the ADR's "3 to 4 times". The file holds raw, clean, model and merged copies of NMRC, and the `alpha` table through load and clean and model. I did not stop on this: the chunk says to measure and report it.
+10. `python -m unittest discover tests`: 200 tests, OK. `python -m data_prepper selftest`: PASS load, clean, model, merge, exit 0; the merge part now also runs summarize (`check_summarize` checks `amt_by_county.csv`, the report and a profile row).
+
+**Checks I added can fail.** I broke each in `summarize.py`, saw failures, and restored it from a copy (200 OK again). The rows check (added 1 to the running row total): 10 of 30 summarize tests failed and selftest printed FAIL merge with `summary checks ['fail', 'pass']`. The sums check (added 1 to each group sum): 3 summarize tests failed and selftest printed `['pass', 'fail']`. `test_failed_check_writes_the_report_and_exits_1` forces the tolerance function to false and asserts the report is written, exit 1, and the failing checks named.
+
+**Test-run provenance:** 2026-11-28 about 22:28 to 22:34 Central (UTC 2026-11-29 04:28 to 04:34), worktree `C:\dev\data-prepper-wt\summarize-stage`, commit `fd1b25652415e368098f9a60157e565855d92324`, final line: `EXIT 0 SECONDS 330`. Outputs kept at `C:\Users\laure\AppData\Local\Temp\data-prepper-010\runs2\hcris\20261129T042805Z` (`work.db` 7.4 GiB, five reports, two CSVs of 254,459 and 6,047 lines; temporary). My first run folder is deleted. Left in that folder: `run1.log`, `run2.log`, and `runs2`.
+
+**Behavior changes reaching "Don't change" files:** none. `config.py` gained the `summarize` section (it was accepted and ignored before); `run.py` gained the stage and reads `summaries[].checks` in `failed_errors`. No earlier stage's behavior changed; the 170 earlier tests pass unchanged.
+
+**Judgment calls (change any you disagree with)**
+- Columns are checked at config time against `tables` plus the columns a merge brings over, as merge does. A column a model transform adds cannot be used (a rule dropping a column gives exit 2 when the summary runs).
+- The profile covers tables read by a built-in summary only. A SQL summary can read anything, so its tables are not known.
+- A SQL summary's file needs no `-- kind` header. It is read with the rule-file parser (one select) and run as written, with no wrapper, so its order is kept.
+- CSV line ends are LF (`lineterminator="\n"`), not the csv module's CRLF.
+- The report's `table_read` is the table name (`merged_nmrc`). `groups` is the number of rows written. `grand_totals` holds `rows` and each `sum_` column, null for a SQL summary.
+- A `number` total is re-added with `math.fsum` and compared with SQLite's `sum()`. The tolerance is relative to the larger of the two, so a column that cancels to near zero could fail on rounding. If a group's values are all null its sum is null and the plain sum must be null too.
+- Group columns may be any type, `_file` and `_row` are not allowed (not columns in config).
+- The HCRIS default summary has an explicit name `nmrc_by_worksheet_line_column`, since the default name would carry upper-case column names. The SQL one is `reports_per_provider`.
+- The profile runs in one scan per table with five aggregates per column. It is the slow part (78 s for NMRC, three times the summary itself).
+- Python-side SQL errors in a summary give exit 2, one line, like a model rule. A report is not written in that case, the same gap as the model stage.
+
+**What I added and why**
+- `data_prepper/summarize.py`: the stage.
+- `data_prepper/config.py`: `Summary`, the `summarize` parser, `read_summary_sql`, and a column-type table for merged columns.
+- `data_prepper/run.py`: the stage entry and failed-check reading.
+- `data_prepper/selftest.py`: summarize in the passing merge dataset (an `amt` column added to its visits).
+- `datasets/hcris/dataset.json`, `datasets/hcris/summaries/reports_per_provider.sql`: the two HCRIS summaries.
+- `tests/test_summarize.py`: 30 tests.
+- `README.md`: a Summarize section, the five-stage command, and the outputs.
+
+**Not checked:** Python 3.13 and SQLite 3.45.3 (not available here). Whether the `distinct` profile is acceptable on a table with hundreds of columns and tens of millions of rows (the made-up wide benchmark was not rerun).
+**New chunks found:** none written. Possible: a profile that can be switched off or limited to some columns, if the 78 s matters on wide tables. A disk-use look at dropping earlier stage tables, since `work.db` is 9.6 times the source text (ADR decision).
+**Questions for Lauren:**
+- `work.db` came to 9.6 times the source text, against the ADR's 3 to 4 times. Keep every stage's tables as now? Default: yes, as built.
+- Is 78 s for the NMRC profile fine? Default: yes.
+
+**Where to pick up**
+1. A fresh qa-peer checks this branch against the chunk.
+2. Then Lauren merges; chunk 011 (NPPES) and the remote-desktop trial (012) follow.
