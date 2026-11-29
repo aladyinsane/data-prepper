@@ -3,8 +3,8 @@
 Needs no data files, so it is the check to run on the remote desktop.
 Three datasets: one with rows of the wrong field count (the run stops after load,
 on purpose), one for the clean stage (stops after clean, on purpose), and one for
-the model stage, which runs every stage to the end. Later chunks add their stage
-to the last one.
+the model stage, which runs every stage to the end. The merge stage has two more
+datasets of its own. Later chunks add their stage to the last one.
 """
 
 import contextlib
@@ -220,6 +220,62 @@ def check_model(run, code, expect_code, expect_status, expect_ids, expect_rows):
     return problems
 
 
+# The merge dataset: visits (left) joined to clinics (right). V4 has a clinic that is not
+# in clinics, V5 has no clinic, and C3 is a clinic no visit uses.
+MERGE_VISITS = "id,clinic\nV1,C1\nV2,C1\nV3,C2\nV4,C9\nV5,\n"
+MERGE_CLINICS = "clinic,county\nC1,North\nC2,South\nC3,East\n"
+MERGE_CLINICS_DUP = MERGE_CLINICS + "C1,West\n"  # C1 twice: the join must stop
+
+
+def make_merge_dataset(folder, name, clinics):
+    folder = Path(folder)
+    folder.mkdir(parents=True)
+    src = {"delimiter": ",", "header": True, "encoding": "utf-8"}
+    config = {
+        "dataset": name,
+        "tables": {
+            "visits": {"source": dict(src, path="visits.csv"),
+                       "columns": {"id": {"type": "text"}, "clinic": {"type": "text"}}},
+            "clinics": {"source": dict(src, path="clinics.csv"),
+                        "columns": {"clinic": {"type": "text"}, "county": {"type": "text"}}},
+        },
+        "merge": [{"left": "visits", "right": "clinics", "on": ["clinic"], "expect": "many_to_one",
+                   "columns": ["county"]}],
+    }
+    (folder / "dataset.json").write_text(json.dumps(config), encoding="utf-8")
+    (folder / "visits.csv").write_text(MERGE_VISITS, encoding="utf-8", newline="")
+    (folder / "clinics.csv").write_text(clinics, encoding="utf-8", newline="")
+
+
+def check_merge(run, code, expect_code):
+    """Compare the merge report and merged_ table to the known answers. Returns a list of problems."""
+    problems = []
+    report = json.loads((run.reports_dir / "04-merge.json").read_text(encoding="utf-8"))
+    e = report["joins"][0]
+    con = sqlite3.connect(run.db_path)
+    try:
+        tables = {r[0] for r in con.execute("select name from sqlite_master where type = 'table'")}
+        rows = con.execute('select id, county from "merged_visits" order by id').fetchall() if "merged_visits" in tables else None
+    finally:
+        con.close()
+    if expect_code == 0:
+        got = (e["rows_before"], e["rows_after"], e["left_rows_matched"], e["left_rows_unmatched"],
+               e["left_rows_null_key"], e["right_rows_unused"], e["match_rate"])
+        if got != (5, 5, 3, 1, 1, 1, 0.6):
+            problems.append(f"join counts {got}, expected (5, 5, 3, 1, 1, 1, 0.6)")
+        if rows != [("V1", "North"), ("V2", "North"), ("V3", "South"), ("V4", None), ("V5", None)]:
+            problems.append(f"merged_visits {rows}")
+    else:
+        failed = [c["name"] for c in e["checks"] if c["status"] == "fail"]
+        if len(failed) != 1 or "right side is unique" not in failed[0]:
+            problems.append(f"failed checks {failed}, expected the right-side uniqueness check")
+        if rows is not None:
+            problems.append("merged_visits was written for a join that failed")
+    if code != expect_code:
+        problems.append(f"exit code {code}, expected {expect_code}")
+    return problems
+
+
 def main():
     print(f"Python {sys.version.split()[0]}, SQLite {sqlite3.sqlite_version}")
     ok = True
@@ -280,4 +336,20 @@ def main():
             return 1
         problems += check_model(run, code, 0, ["applied", "pass"], ["M1", "M3", "M5"], {"rows_in": 5, "rows_out": 3})
         report("model", problems)
+
+        # Merge, case 1: a clean many-to-one join. Case 2: a duplicate key on the right stops it.
+        g1 = Path(tmp) / "selftest_merge_pass"
+        make_merge_dataset(g1, "selftest_merge_pass", MERGE_CLINICS)
+        g2 = Path(tmp) / "selftest_merge_fail"
+        make_merge_dataset(g2, "selftest_merge_fail", MERGE_CLINICS_DUP)
+        problems = []
+        for folder_, expect in ((g1, 0), (g2, 1)):
+            try:
+                code, run = run_quietly(folder_, tmp)
+            except Exception as e:
+                print(f"FAIL merge: run stopped: {e}")
+                return 1
+            problems += check_merge(run, code, expect)
+        print("(the second made-up merge dataset has a duplicate clinic on purpose, so its run stops with exit code 1)")
+        report("merge", problems)
     return 0 if ok else 1

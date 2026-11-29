@@ -8,7 +8,7 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-- [009](chunks/009-merge-stage.md): the merge stage, being built (Active again 2026-11-28).
+- [009](chunks/009-merge-stage.md): the merge stage. PR open, waiting on check and merge. HCRIS FY2023: 19,574,053 rows, match rate 1.0, 0 unmatched.
 
 ## Ready
 
