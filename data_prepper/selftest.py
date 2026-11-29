@@ -375,10 +375,14 @@ def main():
             try:
                 code, run = run_quietly(folder_, tmp)
             except Exception as e:
-                # a summarize error stops the run after a good merge; report it under its own part
-                print(f"FAIL {'summarize' if str(e).startswith('summarize:') else 'merge'}: run stopped: {e}")
+                # Name the part by the stage that was running: the passing dataset has a merge report
+                # only when the merge finished, so an error after that came from summarize.
+                after_merge = folder_ == g1 and any((Path(tmp) / "runs" / "selftest_merge_pass").glob("*/reports/04-merge.json"))
+                print(f"FAIL {'summarize' if after_merge else 'merge'}: run stopped: {e}")
                 return 1
             problems += check_merge(run, code, expect)
+            if expect == 0 and not (run.reports_dir / "05-summarize.json").exists():
+                problems.append(f"the run stopped before summarize, exit code {code}")
             if expect == 0 and not problems:  # the passing dataset goes on to summarize
                 sum_problems = check_summarize(run, code)
         print("(the second made-up merge dataset has a duplicate clinic on purpose, so its run stops with exit code 1)")
