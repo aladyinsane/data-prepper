@@ -6,12 +6,6 @@ Current state only. Git history records what happened.
 
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
-- Merge stage, four definition calls built as defaults in 009 (from its check; say if any should change):
-  1. `one_to_one`: several left rows may have a NULL key; they go unmatched. Default: yes, as built.
-  2. An empty left table passes `min_match_rate` (rate shown as null). Default: yes, as built.
-  3. v1 merge can't join on or bring over a column a model transform adds. Default: yes; a new chunk if a real dataset needs it.
-  4. Merge leaves NULL keys out of its duplicate count, while clean counts them. Default: leave both as they are.
-
 ## In progress
 
 (none)
@@ -30,6 +24,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- Lauren, 2026-11-29: the four merge-stage calls from 009 stay as built (blank keys under `one_to_one` go unmatched; an empty left table passes `min_match_rate`; no join on model-stage columns until a dataset needs it; merge and clean count NULL-key duplicates differently).
 - Lauren, 2026-11-29: summarize calls 2 to 4 stay as built (profile covers only tables a built-in summary reads; keep every stage's tables, a disk chunk later; the 78 s NMRC profile is fine).
 - [010](chunks/010-summarize-stage.md): the summarize stage. [PR #19](https://github.com/aladyinsane/data-prepper/pull/19) merged 2026-11-28 after two fresh qa-peer rounds. HCRIS FY2023 runs through all five stages from one command: default summary 254,458 groups, both checks pass; about 327 s; `work.db` 7.4 GiB.
 - [009](chunks/009-merge-stage.md): the merge stage. [PR #18](https://github.com/aladyinsane/data-prepper/pull/18) merged 2026-11-28 after a fresh qa-peer pass. HCRIS FY2023: `merged_nmrc` 19,574,053 rows, match rate 1.0, 0 unmatched; join 20.5 s.
