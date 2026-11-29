@@ -8,7 +8,7 @@ Background and design decisions are in `OVERVIEW.md`. Where things stand is in `
 
 Everything below was run on the laptop (Python 3.14.6, SQLite 3.50.4). It has not been run on the remote desktop yet.
 
-The load, clean, and model stages exist so far. Run these from the repo folder:
+The load, clean, model, and merge stages exist so far. Run these from the repo folder:
 
 ```
 python -m data_prepper run <dataset folder> [--data-root <folder>] [--runs <folder>]
@@ -32,7 +32,7 @@ python tests/large_file_check.py
   - The report has, per table: rows in, rows out, rows rejected, rejects by single problem, nulls per column (in `clean_<table>`), duplicate keys, up to 20 duplicate key values, exact duplicate rows, and seconds. Duplicate keys are counted on `clean_<table>` as the number of key values on more than one row. Exact duplicate rows are the extra copies (three identical rows count as 2), compared on the typed, trimmed values. A table with no `key` skips the key check.
   - Checks: rows in = rows out + rows rejected (error), no duplicate keys (error), no exact duplicate rows (warn), no rejected rows (warn). Rejects alone do not stop the run.
   - If load fails an error check, the run stops there and clean does not run.
-- `selftest` builds small made-up datasets in a temp folder and checks the load, clean, and model stages against known answers. It needs no data files.
+- `selftest` builds small made-up datasets in a temp folder and checks the load, clean, model, and merge stages against known answers. It needs no data files.
 - The model stage runs the rule files named in the config's `model` section and writes `reports/03-model.json`. See "Writing rules" below.
 - `tests/large_file_check.py` is not part of the normal test run. It makes 200 MB and 1 GB made-up files, so it needs Windows, a few minutes, and about 1.5 GB of temp disk.
 
@@ -45,6 +45,22 @@ python -m data_prepper run datasets/hcris --data-root C:\dev\daita\data\bronze\c
 With load, clean, and model that took about 3.5 minutes and made a 5.8 GB `work.db` (every stage keeps its tables).
 
 Python 3.13 and SQLite 3.45.3 (the remote desktop) were not available here, so neither was tested. The unit tests and selftest also pass on Python 3.12.15, so nothing newer than 3.12 is in use.
+
+## Merge
+
+The merge stage joins other tables onto a main table and writes `reports/04-merge.json`. The config's `merge` section is a list, run in the order listed:
+
+```
+"merge": [{"left": "visits", "right": "clinics", "on": ["clinic_id"], "expect": "many_to_one",
+           "columns": ["county"], "min_match_rate": 0.99}]
+```
+
+- `left` and `right` are tables from `tables`. Any table can be a right side. `on` is a list of column names that are the same on both sides, or an object mapping each left column to its right column (`{"clinic_id": "site_id"}`). The result keeps the left names. `expect` is `many_to_one` or `one_to_one`. `columns` (optional) are the right columns to bring over; the default is every right column except the `on` columns, `_file`, and `_row`. `min_match_rate` (optional) is from 0 to 1.
+- The first join on a left table reads `model_<left>` and writes `merged_<left>`. Later joins on the same left table read and replace `merged_<left>`, so they can use columns an earlier join brought over. The right side is always `model_<right>`. Every join is a left join: all left rows are kept, and unmatched ones get NULL. A NULL in any `on` column never matches. A table that is never a left side gets no `merged_` table.
+- Config errors (exit 2, before anything runs): an unknown table or column, an `expect` that is not one of the two, a brought-over column that already exists on the left (including one an earlier join brought), a `min_match_rate` outside 0 to 1. The config is checked against the columns listed in `tables`, so a column a model rule adds cannot be used. If a model rule drops a column the join needs, the run exits 2 when the join starts.
+- Checks per join, in order (all severity error): right side unique on the `on` columns; for `one_to_one`, left side unique too; the join columns have the same stored type on both sides (integer and real count as one type; a side with no values passes); rows after = rows before; match rate at least `min_match_rate`. The first three run before the join and all three are reported; if one fails, the join is not done. A failure in the last two drops the new table, so no `merged_` table is written for that join. Rows with a NULL in the key are left out of the uniqueness checks, since they never match.
+- After a failed join, later joins on the same left table are reported as `skipped`. Joins on other left tables still run. Then the run exits 1.
+- The report has, per join: `left`, `right`, `on`, `expect`, `rows_before`, `rows_after`, `left_rows_matched`, `left_rows_unmatched` (a key with no match; null keys are counted apart), `left_rows_null_key`, `match_rate` (matched over rows before; null when the left is empty), `right_rows_unused`, up to 20 unmatched keys with their row counts, `checks`, `seconds`. A join stopped by checks 1 to 3 has only the first of these filled in.
 
 ## Writing rules
 

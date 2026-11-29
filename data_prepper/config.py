@@ -22,8 +22,8 @@ COLUMN_TYPES = ("text", "integer", "number", "date")
 NOT_FILE_ENCODINGS = {"idna", "punycode", "unicode-escape", "raw-unicode-escape"}
 
 # Sections later chunks will check. Until then they are accepted and ignored.
-LATER_SECTIONS = ("merge", "summarize")
-STAGE_PREFIXES = ("raw_", "badrows_", "clean_", "reject_", "model_")  # tables the stages make for each table
+LATER_SECTIONS = ("summarize",)
+STAGE_PREFIXES = ("raw_", "badrows_", "clean_", "reject_", "model_", "merged_")  # tables the stages make for each table
 RULE_HEADER_RE = re.compile(r"--\s*(kind|severity)\s*:(.*)", re.IGNORECASE)
 
 
@@ -68,11 +68,25 @@ class Rule:
 
 
 @dataclass
+class Join:
+    """One merge entry, checked. on maps left column -> right column; columns are the right
+    columns to bring over (the default is already filled in), all spelled as in the config."""
+
+    left: str
+    right: str
+    on: dict[str, str]
+    expect: str
+    columns: list[str]
+    min_match_rate: float | None = None
+
+
+@dataclass
 class Config:
     dataset: str
     folder: Path
     tables: dict[str, Table]
     model: dict[str, list[Rule]] = field(default_factory=dict)  # table name -> rules, in the order listed
+    merge: list[Join] = field(default_factory=list)
 
 
 def scan_rule_sql(text):
@@ -275,7 +289,7 @@ def load_config(folder):
             fail(where, "must be an object")
         return [(k, v) for k, v in obj.items() if not (k == "note" and isinstance(v, str))]
 
-    check_keys(raw, "", ["dataset", "tables"], ("model",) + LATER_SECTIONS)
+    check_keys(raw, "", ["dataset", "tables"], ("model", "merge") + LATER_SECTIONS)
     dataset = raw["dataset"]
     if not isinstance(dataset, str) or not DATASET_RE.fullmatch(dataset):
         fail("dataset", "must be a name (letters, digits, underscore, hyphen)")
@@ -374,4 +388,63 @@ def load_config(folder):
         if not isinstance(listed, list) or not all(isinstance(f, str) and f for f in listed):
             fail(where, "must be a list of rule file names")
         model[tname] = [read_rule(folder, f, f"{cfg_path}: {where}") for f in listed]
-    return Config(dataset, folder, tables, model)
+
+    # Merge entries run in order. A later join on the same left table can use the columns
+    # an earlier one brought over, so keep a running list of each left table's columns.
+    left_columns = {t: ["_file", "_row"] + tables[t].column_names for t in tables}
+    merge = []
+    for i, mraw in enumerate(raw.get("merge", [])):
+        where = f"merge[{i}]"
+        check_keys(mraw, where, ["left", "right", "on", "expect"], ["columns", "min_match_rate"])
+        sides = {}
+        for side in ("left", "right"):
+            name = mraw[side]
+            if not isinstance(name, str) or name not in tables:
+                fail(f"{where}.{side}", f"{name!r} is not a table in tables")
+            sides[side] = name
+        left, right = sides["left"], sides["right"]
+        left_have = {c.lower(): c for c in left_columns[left] if c not in ("_file", "_row")}
+        right_have = {c.lower(): c for c in tables[right].column_names}
+
+        def column(name, have, key, table):
+            if not isinstance(name, str) or name.lower() not in have:
+                fail(key, f"{name!r} is not a column of {table!r}")
+            return have[name.lower()]
+
+        on_raw = mraw["on"]
+        on = {}
+        if isinstance(on_raw, list) and on_raw and all(isinstance(c, str) for c in on_raw):
+            pairs = [(c, c) for c in on_raw]
+        elif isinstance(on_raw, dict) and on_raw and all(isinstance(c, str) for c in on_raw.values()):
+            pairs = list(on_raw.items())
+        else:
+            fail(f"{where}.on", "must be a list of column names, or an object mapping left columns to right columns")
+        for lcol, rcol in pairs:
+            lname = column(lcol, left_have, f"{where}.on", left)
+            rname = column(rcol, right_have, f"{where}.on", right)
+            if lname in on or rname in on.values():
+                fail(f"{where}.on", "a column is listed twice")
+            on[lname] = rname
+        if mraw["expect"] not in ("many_to_one", "one_to_one"):
+            fail(f"{where}.expect", "must be many_to_one or one_to_one")
+        if "columns" in mraw:
+            listed = mraw["columns"]
+            if not isinstance(listed, list):
+                fail(f"{where}.columns", "must be a list of column names")
+            columns = [column(c, right_have, f"{where}.columns", right) for c in listed]
+            if len(set(columns)) != len(columns):
+                fail(f"{where}.columns", "a column is listed twice")
+        else:
+            used = {r.lower() for r in on.values()}
+            columns = [c for c in tables[right].column_names if c.lower() not in used]
+        taken = {c.lower() for c in left_columns[left]}
+        for c in columns:
+            if c.lower() in taken:
+                fail(f"{where}.columns", f"{c!r} already exists in {left!r}; leave it out of columns")
+        rate = mraw.get("min_match_rate")
+        if "min_match_rate" in mraw and (isinstance(rate, bool) or not isinstance(rate, (int, float))
+                                          or not 0 <= rate <= 1):
+            fail(f"{where}.min_match_rate", "must be a number from 0 to 1")
+        left_columns[left] = left_columns[left] + columns
+        merge.append(Join(left, right, on, mraw["expect"], columns, rate))
+    return Config(dataset, folder, tables, model, merge)
