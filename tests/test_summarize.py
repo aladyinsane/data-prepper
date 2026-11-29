@@ -134,6 +134,20 @@ class BuiltIn(SummarizeCase):
         self.assertEqual(self.report()["summaries"], [])
 
 
+class ExactSum(unittest.TestCase):
+    def test_running_sum_equals_fsum(self):
+        import math
+        import random
+
+        rng = random.Random(7)
+        values = [rng.uniform(-1, 1) * 10 ** rng.randint(-8, 16) for _ in range(5000)] + [1e16, 1.0, -1e16]
+        partials = []
+        for v in values:
+            summarize.add_exact(partials, v)
+        self.assertEqual(math.fsum(partials), math.fsum(values))
+        self.assertLess(len(partials), 40)  # bounded, not one entry per value
+
+
 class SqlSummary(SummarizeCase):
     def test_median_with_window_functions(self):
         self.write("summaries/median.sql", MEDIAN_SQL)
@@ -142,6 +156,15 @@ class SqlSummary(SummarizeCase):
         self.assertEqual(self.rows("median_paid"), [["county", "median_paid"], ["", "3.0"], ["N", "7.5"], ["S", "4.0"]])
         s = self.report()["summaries"][0]
         self.assertEqual((s["checked"], s["checks"], s["groups"], s["kind"]), (False, [], 3, "sql"))
+
+    def test_median_of_an_odd_group_is_not_the_mean(self):
+        self.write("summaries/median.sql", MEDIAN_SQL)
+        # X holds 1, 2, 100 (median 2, mean 34.3); Y holds 3 and 5 (median 4)
+        rows = ["V1,X,a,1,,", "V2,X,a,2,,", "V3,X,a,100,,", "V4,Y,a,3,,", "V5,Y,a,5,,"]
+        visits = chr(10).join(["id,county,kind,paid,n,day"] + rows) + chr(10)
+        self.make([{"name": "median_paid", "sql": "summaries/median.sql"}], visits=visits)
+        self.ok()
+        self.assertEqual(self.rows("median_paid"), [["county", "median_paid"], ["X", "2.0"], ["Y", "4.0"]])
 
     def test_sql_keeps_the_query_order(self):
         self.write("s.sql", "select county, count(*) as c from visits where county is not null group by county order by county desc;")

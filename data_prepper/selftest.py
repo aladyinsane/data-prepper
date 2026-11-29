@@ -276,8 +276,6 @@ def check_merge(run, code, expect_code):
             problems.append("merged_visits was written for a join that failed")
     if code != expect_code:
         problems.append(f"exit code {code}, expected {expect_code}")
-    if expect_code == 0:
-        problems += check_summarize(run)
     return problems
 
 
@@ -366,7 +364,7 @@ def main():
         make_merge_dataset(g1, "selftest_merge_pass", MERGE_CLINICS)
         g2 = Path(tmp) / "selftest_merge_fail"
         make_merge_dataset(g2, "selftest_merge_fail", MERGE_CLINICS_DUP)
-        problems = []
+        problems, sum_problems = [], []
         for folder_, expect in ((g1, 0), (g2, 1)):
             try:
                 code, run = run_quietly(folder_, tmp)
@@ -374,6 +372,9 @@ def main():
                 print(f"FAIL merge: run stopped: {e}")
                 return 1
             problems += check_merge(run, code, expect)
+            if expect == 0:  # the passing dataset goes on to summarize
+                sum_problems += check_summarize(run)
         print("(the second made-up merge dataset has a duplicate clinic on purpose, so its run stops with exit code 1)")
         report("merge", problems)
+        report("summarize", sum_problems)
     return 0 if ok else 1

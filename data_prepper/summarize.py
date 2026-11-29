@@ -61,6 +61,21 @@ def profile_table(con, source):
     return {"table_read": source, "rows": rows, "columns": columns, "seconds": round(time.perf_counter() - t0, 2)}
 
 
+def add_exact(partials, x):
+    """Add x to a running exact float sum (Shewchuk partials, as math.fsum does), so no list of group sums is kept."""
+    i = 0
+    for y in partials:
+        if abs(x) < abs(y):
+            x, y = y, x
+        hi = x + y
+        lo = y - (hi - x)
+        if lo:
+            partials[i] = lo
+            i += 1
+        x = hi
+    partials[i:] = [x]
+
+
 def close_enough(a, b, kind):
     if a is None or b is None:
         return a is None and b is None
@@ -84,7 +99,8 @@ def run_builtin(con, entry, source, path):
     sql = f"SELECT {', '.join(select)} FROM {q(source)} GROUP BY {groups} ORDER BY {groups}"
     n_groups = len(entry.group_by)
     total_rows = 0
-    sums = {c: [] for c in entry.totals}  # the sum of each group, added up below
+    added = {c: [0, False] if entry.total_types[c] == "integer" else [[], False] for c in entry.totals}
+    # per total: the running sum (an int, or float partials), and whether any group had a value
     with open(path, "w", encoding="utf-8", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(entry.headers)
@@ -98,7 +114,12 @@ def run_builtin(con, entry, source, path):
                 for i, c in enumerate(entry.totals):
                     v = row[n_groups + 1 + i]
                     if v is not None:
-                        sums[c].append(v)
+                        a = added[c]
+                        a[1] = True
+                        if entry.total_types[c] == "integer":
+                            a[0] += v
+                        else:
+                            add_exact(a[0], v)
         finally:
             cur.close()  # an error must not leave the statement open, or work.db stays locked on Windows
 
@@ -109,11 +130,12 @@ def run_builtin(con, entry, source, path):
     grand = {"rows": total_rows}
     for c in entry.totals:
         kind = entry.total_types[c]
-        added = None if not sums[c] else (sum(sums[c]) if kind == "integer" else math.fsum(sums[c]))
+        total, any_value = added[c]
+        total = None if not any_value else (total if kind == "integer" else math.fsum(total))
         plain = con.execute(f"SELECT sum({q(c)}) FROM {q(source)}").fetchone()[0]
-        ok = close_enough(added, plain, kind)
-        grand["sum_" + c] = json_value(added)
-        diff = None if added is None or plain is None else abs(added - plain)
+        ok = close_enough(total, plain, kind)
+        grand["sum_" + c] = json_value(total)
+        diff = None if total is None or plain is None else abs(total - plain)
         checks.append(check(f"{entry.name}: sum_{c} adds up to the sum of {c} over {source}",
                             "pass" if ok else "fail", diff if diff is not None else (0 if ok else 1)))
     return {"name": entry.name, "kind": "builtin", "file": f"out/{entry.name}.csv", "table_read": source,

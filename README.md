@@ -42,7 +42,7 @@ Example, HCRIS FY2023 from the read-only daita copy:
 python -m data_prepper run datasets/hcris --data-root C:\dev\daita\data\bronze\cms-hcris-hospital-2552-10\files\20260928T081652Z_fy2023
 ```
 
-With load, clean, and model that took about 3.5 minutes and made a 5.8 GB `work.db` (every stage keeps its tables).
+With all five stages that took about 5.5 minutes and made a 7.4 GiB `work.db` (every stage keeps its tables).
 
 Python 3.13 and SQLite 3.45.3 (the remote desktop) were not available here, so neither was tested. The unit tests and selftest also pass on Python 3.12.15, so nothing newer than 3.12 is in use.
 

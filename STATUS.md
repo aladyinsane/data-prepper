@@ -15,7 +15,7 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-- Nothing. 010 waits on a check and merge (see Done).
+- [010](chunks/010-summarize-stage.md): the summarize stage. [PR #19](https://github.com/aladyinsane/data-prepper/pull/19) open, fix round after a qa-peer pass; waiting on re-check and merge. HCRIS FY2023: default summary 254,458 groups, both checks pass; full five-stage run 5 min 30 s; `work.db` 7.4 GiB (9.6 times the source text).
 
 ## Ready
 
@@ -29,7 +29,6 @@ Current state only. Git history records what happened.
 
 ## Done
 
-- [010](chunks/010-summarize-stage.md): the summarize stage. PR open, waiting on check and merge. HCRIS FY2023: default summary 254,458 groups, both checks pass; full five-stage run 5 min 30 s; `work.db` 7.4 GiB (9.6 times the source text).
 - [009](chunks/009-merge-stage.md): the merge stage. [PR #18](https://github.com/aladyinsane/data-prepper/pull/18) merged 2026-11-28 after a fresh qa-peer pass. HCRIS FY2023: `merged_nmrc` 19,574,053 rows, match rate 1.0, 0 unmatched; join 20.5 s.
 - [008](chunks/008-model-stage.md): the model stage. [PR #17](https://github.com/aladyinsane/data-prepper/pull/17) merged 2026-11-25. Both HCRIS checks pass with 0 failing rows.
 - [007](chunks/007-clean-stage.md): the clean stage. [PR #16](https://github.com/aladyinsane/data-prepper/pull/16) merged 2026-11-22.
