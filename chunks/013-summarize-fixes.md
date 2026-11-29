@@ -55,11 +55,12 @@ Run on: Python 3.14.6, SQLite 3.50.4, Windows 11. Not run on Python 3.13 or SQLi
 **What I added and why**
 - `data_prepper/summarize.py`: the `scale` argument and the scale read (number totals only), for boxes 1 and 6.
 - `data_prepper/selftest.py`: the `cost` column, the float checks, per-part results, summarize errors named as summarize, for boxes 3 and 5.
-- `tests/test_summarize.py`: 7 tests, for boxes 1, 3 and 6 (the round 2 selftest test was replaced in round 3).
+- `tests/test_summarize.py`: 7 tests, for boxes 1, 3 and 6 (the round 1 selftest test was replaced in round 2).
 - `chunks/013-summarize-fixes.md`: this file.
 
 **Not checked:** HCRIS FY2023 full run and timing of the extra scale read (not run; the chunk did not ask). Python 3.13 and SQLite 3.45.3.
-**New chunks found:** none.
+**New chunks found:** one, also for STATUS Ready: the plain `sum()` over a number column that holds cast integers can overflow partway (for example [9e18, 9e18, -9e18]); pre-existing, needs its own chunk.
+**Known gap, left as is:** if `04-merge.json` is written in full and the run loop then raises while reading it (`failed_errors` in `run.py`, for example a merge check with no `severity` key), selftest prints `FAIL summarize` though summarize never started. It shows only with a merge bug.
 **Questions for Lauren:** none.
 
 **Where to pick up**
