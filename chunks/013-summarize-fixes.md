@@ -17,7 +17,7 @@
 
 ## Handoff
 
-Built on branch `fix/summarize-sums`. Evidence for boxes 1 to 5 ran on `36e3056`; the fix round (boxes 3, 6, 7 and the README and test wording) ran on `d447275`, and every box was rerun on `d447275`. Commits after it: Handoff and chunk files only. 7 of 7 "Done when" boxes met. Nothing loosened. Merge of origin/main: none (branched from `59b6902`, the current `origin/main` at the time).
+Built on branch `fix/summarize-sums`. Evidence for boxes 1 to 5 ran on `36e3056`; the fix round (boxes 3, 6, 7 and the README and test wording) ran on `d447275`, and every box was rerun on `d447275`. Then merged `origin/main` (`e5178cd`, STATUS.md only) and reran the unit tests (206 OK), selftest (all PASS) and the box 1 harness (200 before, 0 after). Commits after `d447275`: Handoff and the merge only. 7 of 7 "Done when" boxes met. Nothing loosened. Merge of origin/main: none (branched from `59b6902`, the current `origin/main` at the time).
 
 Run on: Python 3.14.6, SQLite 3.50.4, Windows 11. Not run on Python 3.13 or SQLite 3.45.3.
 
