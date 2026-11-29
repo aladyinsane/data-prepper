@@ -135,7 +135,9 @@ def run_builtin(con, entry, source, path):
         kind = entry.total_types[c]
         total, any_value = added[c]
         total = None if not any_value else (total if kind == "integer" else math.fsum(total))
-        plain, scale = con.execute(f"SELECT sum({q(c)}), sum(abs({q(c)})) FROM {q(source)}").fetchone()
+        # sum(abs()) only for number totals: integer totals are compared exactly, and it can overflow on big integers
+        scale_sql = "NULL" if kind == "integer" else f"sum(abs({q(c)}))"
+        plain, scale = con.execute(f"SELECT sum({q(c)}), {scale_sql} FROM {q(source)}").fetchone()
         ok = close_enough(total, plain, kind, scale)
         grand["sum_" + c] = json_value(total)
         diff = None if total is None or plain is None else abs(total - plain)

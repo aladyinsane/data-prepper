@@ -150,7 +150,7 @@ class ExactSum(unittest.TestCase):
 
 class SumsCheckScale(SummarizeCase):
     def test_net_zero_column_passes_the_sums_check(self):
-        # 0.1 + 0.2 - 0.3 nets to 5.5e-17, not 0. The old test measured against that net total and failed.
+        # 0.1 + 0.2 - 0.3 nets to 5.5e-17, not 0. The old check measured against that net total and failed.
         vals = [("a", 0.1), ("b", 0.2), ("c", -0.3), ("a", 1e6), ("b", -1e6)]
         text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(vals))
         self.write("visits.csv", text)
@@ -159,6 +159,36 @@ class SumsCheckScale(SummarizeCase):
                                  summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
         self.ok()
         self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_big_integers_do_not_overflow_the_check(self):
+        # the sum is small but sum(abs()) would overflow int64; integer totals must not read it
+        for vals in ([9 * 10 ** 18, -9 * 10 ** 18, 5], [-2 ** 63, 2 ** 63 - 1, 1]):
+            text = "id,county,n\n" + "".join(f"V{i},a,{v}\n" for i, v in enumerate(vals))
+            self.write("visits.csv", text)
+            cols = {"id": {"type": "text"}, "county": {"type": "text"}, "n": {"type": "integer"}}
+            self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                     summarize=[{"table": "visits", "group_by": ["county"], "totals": ["n"]}]))
+            self.ok()
+            self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_selftest_names_a_summarize_error_as_summarize(self):
+        import contextlib
+        import io
+        from data_prepper import selftest
+
+        real = selftest.run_mod.execute
+
+        def execute(folder, **kw):
+            if folder.name == "selftest_merge_pass":
+                raise ValueError("summarize: amt_by_county: SQL error: made up")
+            return real(folder, **kw)
+
+        out = io.StringIO()
+        with mock.patch.object(selftest.run_mod, "execute", execute), contextlib.redirect_stdout(out):
+            code = selftest.main()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL summarize: run stopped: summarize: amt_by_county", out.getvalue())
+        self.assertNotIn("FAIL merge", out.getvalue())
 
     def test_close_enough_scale(self):
         ce = summarize.close_enough

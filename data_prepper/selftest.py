@@ -375,7 +375,8 @@ def main():
             try:
                 code, run = run_quietly(folder_, tmp)
             except Exception as e:
-                print(f"FAIL merge: run stopped: {e}")
+                # a summarize error stops the run after a good merge; report it under its own part
+                print(f"FAIL {'summarize' if str(e).startswith('summarize:') else 'merge'}: run stopped: {e}")
                 return 1
             problems += check_merge(run, code, expect)
             if expect == 0 and not problems:  # the passing dataset goes on to summarize
