@@ -52,7 +52,7 @@ Run on: Python 3.14.6, SQLite 3.50.4, Windows 11. Not run on Python 3.13 or SQLi
 **What I added and why**
 - `data_prepper/summarize.py`: the `scale` argument and the `sum(abs())` read (number totals only), for boxes 1 and 6.
 - `data_prepper/selftest.py`: the `cost` column, the float checks, per-part results, summarize errors named as summarize, for boxes 3 and 5.
-- `tests/test_summarize.py`: 7 tests, for boxes 1, 3 and 6 (2 in round 1, 2 in round 2, 3 in round 3 of which the round 2 selftest test was replaced).
+- `tests/test_summarize.py`: 6 tests, for boxes 1, 3 and 6 (the round 2 selftest test was replaced in round 3).
 - `chunks/013-summarize-fixes.md`: this file.
 
 **Not checked:** HCRIS FY2023 full run and timing of the extra `sum(abs())` (not run; the chunk did not ask). Python 3.13 and SQLite 3.45.3.
