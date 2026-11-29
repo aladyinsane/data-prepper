@@ -4,17 +4,17 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- [PR #21](https://github.com/aladyinsane/data-prepper/pull/21), chunk 011 NPPES: does box 3 ("rows loaded equals a line count minus the header") count as met? Load counts the header as a row (9,891,117), clean rejects it, and clean rows out equal the 9,891,116 records. Default: yes, with the box annotated and a new chunk for the header gap. Also: should the summary count the 360,013 deactivated NPIs (blank but NPI and dates)? Default: yes. Claude merges after her answer.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-- [011](chunks/011-nppes-by-config.md): NPPES by config only, [PR #21](https://github.com/aladyinsane/data-prepper/pull/21). Runs all five stages with no package change: 11.8 GB source, 9,891,116 rows, 330 columns, about 35 min, `work.db` 18.8 GB (1.6x source). Fresh qa-peer pass with fixes; fixes pushed. Merge waits on Lauren's box 3 answer (Waiting). Run output `%TEMP%\data-prepper-nppes\` is temporary (about 19 GB).
+(none)
 
 ## Ready
 
+- Summarize: a cheaper profile (933 s of about 2,073 s on NPPES, a wide table; from 011). Lauren: yes, a chunk, after the header option (2026-11-29). No chunk file yet.
 - Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
-- Load counts a file's header row as a data row and clean rejects it (from 011; the package forces `header: false`). No chunk file yet; depends on Lauren's box 3 answer.
+- Load: an option to skip a header row without matching its names, so wide public files with free-text headers load without a reject (from 011; today the header loads as a row and clean rejects it). Lauren: yes, a chunk, first of the 011 follow-ups (2026-11-29). No chunk file yet.
 - Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
 - Merge stage nits from the 009 check (no chunk file yet): a `note` key inside an `on` object is read as a column name (exit 2; chunk 006 says `note` is ignored anywhere); selftest's merge part skips the type check and multi-column keys, which matter for SQLite 3.45 on the remote desktop; chunk 009 says a type mismatch gives zero matches, but SQLite quietly coerces text `'01'` to integer `1` and matches (check 3 still stops it).
 - Model stage: write a partial `03-model.json` before exiting 2 when a SQL error stops a rule (from 008; Lauren said defaults are fine, 2026-11-22). Same kind of gap as the 006 "`work.db` with no report" item below, so do them together. No chunk file yet. Details in the [008 Handoff](chunks/008-model-stage.md).
@@ -25,6 +25,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- [011](chunks/011-nppes-by-config.md): NPPES by config only, [PR #21](https://github.com/aladyinsane/data-prepper/pull/21) merged 2026-11-29. All five stages with no package change: 11.8 GB source, 9,891,116 rows, 330 columns, about 35 min, `work.db` 18.8 GB (1.6x source). Summary keeps the 360,013 deactivated NPIs (Lauren, 2026-11-29).
 - [013](chunks/013-summarize-fixes.md): summarize sums check against the sum of absolute values, selftest labels each part by stage, float path in selftest. [PR #20](https://github.com/aladyinsane/data-prepper/pull/20) merged 2026-11-29 after four fresh qa-peer rounds.
 - Lauren, 2026-11-29: the four merge-stage calls from 009 stay as built (blank keys under `one_to_one` go unmatched; an empty left table passes `min_match_rate`; no join on model-stage columns until a dataset needs it; merge and clean count NULL-key duplicates differently).
 - Lauren, 2026-11-29: summarize calls 2 to 4 stay as built (profile covers only tables a built-in summary reads; keep every stage's tables, a disk chunk later; the 78 s NMRC profile is fine).
