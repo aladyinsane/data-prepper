@@ -4,12 +4,13 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- [PR #21](https://github.com/aladyinsane/data-prepper/pull/21), chunk 011 NPPES: does box 3 ("rows loaded equals a line count minus the header") count as met? Load counts the header as a row (9,891,117), clean rejects it, and clean rows out equal the 9,891,116 records. Default: yes, with the box annotated and a new chunk for the header gap. Also: should the summary count the 360,013 deactivated NPIs (blank but NPI and dates)? Default: yes. Claude merges after her answer.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-- [011](chunks/011-nppes-by-config.md): NPPES by config only. Worktree `C:\dev\data-prepper-wt\nppes`, branch `feat/nppes-config`. Run output under `%TEMP%\data-prepper-nppes\`.
-- 013: summarize sums check and the summarize nits (Ready items below, being built together). Worktree `C:\dev\data-prepper-wt\summarize-fixes`, branch `fix/summarize-sums`.
+- [011](chunks/011-nppes-by-config.md): NPPES by config only, [PR #21](https://github.com/aladyinsane/data-prepper/pull/21). Runs all five stages with no package change: 11.8 GB source, 9,891,116 rows, 330 columns, about 35 min, `work.db` 18.8 GB (1.6x source). Fresh qa-peer: pass with fixes (wording); fixes in progress. Run output `%TEMP%\data-prepper-nppes\` is temporary (about 19 GB).
+- 013: summarize sums check and nits, [PR #20](https://github.com/aladyinsane/data-prepper/pull/20), worktree `C:\dev\data-prepper-wt\summarize-fixes`. Three fix rounds; qa-peer round 4 running.
 
 ## Ready
 
