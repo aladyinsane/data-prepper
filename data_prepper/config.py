@@ -21,8 +21,10 @@ COLUMN_TYPES = ("text", "integer", "number", "date")
 # Text codecs that are not for files: they encode names or escape sequences, not characters.
 NOT_FILE_ENCODINGS = {"idna", "punycode", "unicode-escape", "raw-unicode-escape"}
 
-# Sections later chunks will check. Until then they are accepted and ignored.
+# Sections that come after the tables and are all optional.
 LATER_SECTIONS = ("summarize",)
+AGGREGATE_FNS = ("avg", "min", "max", "count", "count_distinct")
+NUMERIC_TYPES = ("integer", "number")
 STAGE_PREFIXES = ("raw_", "badrows_", "clean_", "reject_", "model_", "merged_")  # tables the stages make for each table
 RULE_HEADER_RE = re.compile(r"--\s*(kind|severity)\s*:(.*)", re.IGNORECASE)
 
@@ -81,12 +83,34 @@ class Join:
 
 
 @dataclass
+class Summary:
+    """One summarize entry, checked. Either table/group_by/totals/aggregates (the built-in kind)
+    or sql (a summary written as one select); columns are spelled as in the config."""
+
+    name: str
+    table: str | None = None
+    group_by: list[str] = field(default_factory=list)
+    totals: list[str] = field(default_factory=list)
+    total_types: dict[str, str] = field(default_factory=dict)  # totals column -> integer or number
+    aggregates: list[tuple[str, str]] = field(default_factory=list)  # (column, fn), in the order listed
+    sql_path: str | None = None  # as listed in the config, relative to the dataset folder
+    sql: str | None = None  # the one select statement
+
+    @property
+    def headers(self):
+        """The CSV header row of a built-in summary."""
+        return (self.group_by + ["rows"] + [f"sum_{c}" for c in self.totals]
+                + [f"{fn}_{c}" for c, fn in self.aggregates])
+
+
+@dataclass
 class Config:
     dataset: str
     folder: Path
     tables: dict[str, Table]
     model: dict[str, list[Rule]] = field(default_factory=dict)  # table name -> rules, in the order listed
     merge: list[Join] = field(default_factory=list)
+    summarize: list[Summary] = field(default_factory=list)
 
 
 def scan_rule_sql(text):
@@ -235,6 +259,33 @@ def read_rule(folder, listed, where):
     if word != "select":
         fail(f"the statement must be a select (it may start with with), not {word!r}")
     return Rule(listed, kind, severity, statements[0])
+
+
+def read_summary_sql(folder, listed, where):
+    """Read a summary's SQL file: exactly one select. Raises ConfigError (one line, naming the file)."""
+    path = Path(folder) / listed
+
+    def fail(problem):
+        raise ConfigError(f"{path}: {problem}")
+
+    if not path.is_file():
+        raise ConfigError(f"{where}: sql file {listed!r} not found")
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as e:
+        fail(f"cannot read the sql file as UTF-8: {e}")
+    try:
+        _, statements = scan_rule_sql(text)
+    except ValueError as e:
+        fail(str(e))
+    if not statements:
+        fail("no statement found")
+    if len(statements) > 1:
+        fail(f"{len(statements)} statements found, a summary file holds exactly one select")
+    word = main_verb(statements[0])
+    if word != "select":
+        fail(f"the statement must be a select (it may start with with), not {word!r}")
+    return statements[0]
 
 
 def _no_duplicate_keys(pairs):
@@ -392,6 +443,7 @@ def load_config(folder):
     # Merge entries run in order. A later join on the same left table can use the columns
     # an earlier one brought over, so keep a running list of each left table's columns.
     left_columns = {t: ["_file", "_row"] + tables[t].column_names for t in tables}
+    col_types = {t: {c.name.lower(): (c.name, c.type) for c in tables[t].columns} for t in tables}  # for summarize
     merge = []
     for i, mraw in enumerate(raw.get("merge", [])):
         where = f"merge[{i}]"
@@ -446,5 +498,71 @@ def load_config(folder):
                                           or not 0 <= rate <= 1):
             fail(f"{where}.min_match_rate", "must be a number from 0 to 1")
         left_columns[left] = left_columns[left] + columns
+        for c in columns:
+            col_types[left][c.lower()] = (c, col_types[right][c.lower()][1])
         merge.append(Join(left, right, on, mraw["expect"], columns, rate))
-    return Config(dataset, folder, tables, model, merge)
+
+    summarize = []
+    names = set()
+    for i, sraw in enumerate(raw.get("summarize", [])):
+        where = f"summarize[{i}]"
+        check_keys(sraw, where, [], ("name", "table", "group_by", "totals", "aggregates", "sql"))
+        built_in = [k for k in ("table", "group_by", "totals", "aggregates") if k in sraw]
+        if "sql" in sraw and built_in:
+            fail(where, f"has sql, so it cannot also have {built_in[0]} (one kind or the other)")
+        if "name" in sraw:
+            check_str(sraw, "name", where, NAME_RE)
+        if "sql" in sraw:
+            if "name" not in sraw:
+                fail(f"{where}.name", "missing key (a sql summary needs a name)")
+            listed = check_str(sraw, "sql", where)
+            entry = Summary(sraw["name"], sql_path=listed, sql=read_summary_sql(folder, listed, f"{cfg_path}: {where}"))
+        else:
+            for k in ("table", "group_by"):
+                if k not in sraw:
+                    fail(f"{where}.{k}", "missing key (a summary has sql, or table and group_by)")
+            tname = sraw["table"]
+            if not isinstance(tname, str) or tname not in tables:
+                fail(f"{where}.table", f"{tname!r} is not a table in tables")
+            have = col_types[tname]
+
+            def pick(name, key):
+                if not isinstance(name, str) or name.lower() not in have:
+                    fail(key, f"{name!r} is not a column of {tname!r}")
+                return have[name.lower()]
+
+            def column_list(key, minimum):
+                listed = sraw.get(key, [])
+                if not isinstance(listed, list) or len(listed) < minimum or not all(isinstance(c, str) for c in listed):
+                    fail(f"{where}.{key}", "must be a list of column names" + (" (at least one)" if minimum else ""))
+                return [pick(c, f"{where}.{key}") for c in listed]
+
+            group_by = [c for c, _ in column_list("group_by", 1)]
+            total_cols = column_list("totals", 0)
+            for c, t in total_cols:
+                if t not in NUMERIC_TYPES:
+                    fail(f"{where}.totals", f"{c!r} is a {t} column, a total needs integer or number")
+            aggregates = []
+            agg_raw = sraw.get("aggregates", [])
+            if not isinstance(agg_raw, list):
+                fail(f"{where}.aggregates", "must be a list")
+            for j, a in enumerate(agg_raw):
+                awhere = f"{where}.aggregates[{j}]"
+                check_keys(a, awhere, ["column", "fn"])
+                if a["fn"] not in AGGREGATE_FNS:
+                    fail(f"{awhere}.fn", f"unknown fn {a['fn']!r}, must be one of {', '.join(AGGREGATE_FNS)}")
+                cname, ctype = pick(a["column"], f"{awhere}.column")
+                if a["fn"] == "avg" and ctype not in NUMERIC_TYPES:
+                    fail(f"{awhere}.column", f"{cname!r} is a {ctype} column, avg needs integer or number")
+                aggregates.append((cname, a["fn"]))
+            name = sraw.get("name") or f"{tname}_by_{'_'.join(group_by)}"
+            entry = Summary(name, tname, group_by, [c for c, _ in total_cols], dict(total_cols), aggregates)
+            headers = [h.lower() for h in entry.headers]
+            for h in headers:
+                if headers.count(h) > 1:
+                    fail(where, f"two output columns are named {h!r} (a group column, rows, a total or an aggregate repeats)")
+        if entry.name.lower() in names:
+            fail(f"{where}.name", f"{entry.name!r} is used by another summary (names are not case sensitive)")
+        names.add(entry.name.lower())
+        summarize.append(entry)
+    return Config(dataset, folder, tables, model, merge, summarize)

@@ -1,0 +1,190 @@
+"""The summarize stage: write the grouped summaries a dataset asks for, and profile every column.
+
+A table name reads merged_<table> if the merge stage made it, otherwise model_<table>.
+Each summary is one CSV at out/<name>.csv, streamed from the query. A built-in summary
+(group_by, totals, aggregates) gets two checks that re-add its rows and sums a second way.
+A SQL summary is written as the query gives it and is marked unchecked.
+"""
+
+import csv
+import math
+import sqlite3
+import time
+
+from .config import ConfigError
+from .model import json_value
+
+DISK_ERRORS = {sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY,
+               sqlite3.SQLITE_PERM, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_CORRUPT,
+               sqlite3.SQLITE_NOTADB}
+FLOAT_TOLERANCE = 1e-9  # relative; adding decimals in another order changes the last digits
+SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "count({c})",
+          "count_distinct": "count(DISTINCT {c})"}
+
+
+def q(name):
+    return '"' + name + '"'
+
+
+def table_exists(con, name):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def table_columns(con, table):
+    return [r[1] for r in con.execute(f"PRAGMA table_info({q(table)})")]
+
+
+def check(name, status, count=None, severity="error"):
+    return {"name": name, "severity": severity, "status": status, "count": count}
+
+
+def sql_error(label, e):
+    """A SQL error in a summary is a bad summary: one line, exit 2. Disk errors go up as they are."""
+    if (getattr(e, "sqlite_errorcode", None) or 0) & 0xFF in DISK_ERRORS:
+        return None
+    return ConfigError(f"summarize: {label}: SQL error: {e}")
+
+
+def profile_table(con, source):
+    """Count, nulls, distinct, min and max of every column except _file and _row, in one pass."""
+    names = [c for c in table_columns(con, source) if c not in ("_file", "_row")]
+    t0 = time.perf_counter()
+    parts = ["count(*)"]
+    for c in names:
+        parts += [f"count({q(c)})", f"count(DISTINCT {q(c)})", f"min({q(c)})", f"max({q(c)})"]
+    row = con.execute(f"SELECT {', '.join(parts)} FROM {q(source)}").fetchone()
+    rows, columns = row[0], {}
+    for i, c in enumerate(names):
+        count, distinct, lo, hi = row[1 + 4 * i: 5 + 4 * i]
+        columns[c] = {"count": count, "nulls": rows - count, "distinct": distinct,
+                      "min": json_value(lo), "max": json_value(hi)}
+    return {"table_read": source, "rows": rows, "columns": columns, "seconds": round(time.perf_counter() - t0, 2)}
+
+
+def add_exact(partials, x):
+    """Add x to a running exact float sum (Shewchuk partials, as math.fsum does), so no list of group sums is kept."""
+    i = 0
+    for y in partials:
+        if abs(x) < abs(y):
+            x, y = y, x
+        hi = x + y
+        lo = y - (hi - x)
+        if lo:
+            partials[i] = lo
+            i += 1
+        x = hi
+    partials[i:] = [x]
+
+
+def close_enough(a, b, kind):
+    if a is None or b is None:
+        return a is None and b is None
+    if kind == "integer":
+        return a == b
+    return a == b or abs(a - b) <= FLOAT_TOLERANCE * max(abs(a), abs(b))
+
+
+def run_builtin(con, entry, source, path):
+    """Write one built-in summary. Returns the report entry."""
+    have = {c.lower() for c in table_columns(con, source)}
+    used = entry.group_by + entry.totals + [c for c, _ in entry.aggregates]
+    for c in used:
+        if c.lower() not in have:
+            raise ConfigError(f"summarize: {entry.name}: column {c!r} is not in {source}")
+    t0 = time.perf_counter()
+    groups = ", ".join(q(c) for c in entry.group_by)
+    select = [groups, 'count(*) AS "rows"']
+    select += [f'sum({q(c)}) AS {q("sum_" + c)}' for c in entry.totals]
+    select += [SQL_FN[fn].format(c=q(c)) + f" AS {q(fn + '_' + c)}" for c, fn in entry.aggregates]
+    sql = f"SELECT {', '.join(select)} FROM {q(source)} GROUP BY {groups} ORDER BY {groups}"
+    n_groups = len(entry.group_by)
+    total_rows = 0
+    added = {c: [0, False] if entry.total_types[c] == "integer" else [[], False] for c in entry.totals}
+    # per total: the running sum (an int, or float partials), and whether any group had a value
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(entry.headers)
+        cur = con.execute(sql)
+        try:
+            written = 0
+            for row in cur:
+                out.writerow(row)
+                written += 1
+                total_rows += row[n_groups]
+                for i, c in enumerate(entry.totals):
+                    v = row[n_groups + 1 + i]
+                    if v is not None:
+                        a = added[c]
+                        a[1] = True
+                        if entry.total_types[c] == "integer":
+                            a[0] += v
+                        else:
+                            add_exact(a[0], v)
+        finally:
+            cur.close()  # an error must not leave the statement open, or work.db stays locked on Windows
+
+    # The checks add the groups up in Python and compare with a plain query over the whole table.
+    n_table = con.execute(f"SELECT count(*) FROM {q(source)}").fetchone()[0]
+    checks = [check(f"{entry.name}: rows add up to the row count of {source}",
+                    "pass" if total_rows == n_table else "fail", abs(total_rows - n_table))]
+    grand = {"rows": total_rows}
+    for c in entry.totals:
+        kind = entry.total_types[c]
+        total, any_value = added[c]
+        total = None if not any_value else (total if kind == "integer" else math.fsum(total))
+        plain = con.execute(f"SELECT sum({q(c)}) FROM {q(source)}").fetchone()[0]
+        ok = close_enough(total, plain, kind)
+        grand["sum_" + c] = json_value(total)
+        diff = None if total is None or plain is None else abs(total - plain)
+        checks.append(check(f"{entry.name}: sum_{c} adds up to the sum of {c} over {source}",
+                            "pass" if ok else "fail", diff if diff is not None else (0 if ok else 1)))
+    return {"name": entry.name, "kind": "builtin", "file": f"out/{entry.name}.csv", "table_read": source,
+            "groups": written, "grand_totals": grand, "checked": True, "checks": checks,
+            "seconds": round(time.perf_counter() - t0, 2)}
+
+
+def run_sql(con, entry, path):
+    """Write one SQL summary, in the order the query gives. Returns the report entry."""
+    t0 = time.perf_counter()
+    written = 0
+    cur = con.execute(entry.sql)
+    try:
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            out = csv.writer(f, lineterminator="\n")
+            out.writerow([d[0] for d in cur.description])
+            for row in cur:
+                out.writerow(row)
+                written += 1
+    finally:
+        cur.close()
+    return {"name": entry.name, "kind": "sql", "file": f"out/{entry.name}.csv", "sql": entry.sql_path,
+            "table_read": None, "groups": written, "grand_totals": None, "checked": False, "checks": [],
+            "seconds": round(time.perf_counter() - t0, 2)}
+
+
+def run_stage(run, con, config, data_root):
+    """Profile the tables summarized, write every summary. Returns the body of the summarize report."""
+    source = {}
+    for name in config.tables:
+        source[name] = "merged_" + name if table_exists(con, "merged_" + name) else "model_" + name
+        # The plain name now reads whichever table the summaries use, for SQL summaries.
+        con.execute(f"DROP VIEW IF EXISTS temp.{q(name)}")
+        con.execute(f"CREATE TEMP VIEW {q(name)} AS SELECT * FROM {q(source[name])}")
+
+    profiles, summaries = {}, []
+    try:
+        for entry in config.summarize:
+            if entry.table is not None and entry.table not in profiles:
+                profiles[entry.table] = profile_table(con, source[entry.table])
+        for entry in config.summarize:
+            path = run.out_dir / f"{entry.name}.csv"
+            if entry.sql is not None:
+                summaries.append(run_sql(con, entry, path))
+            else:
+                summaries.append(run_builtin(con, entry, source[entry.table], path))
+    except sqlite3.Error as e:
+        err = sql_error(entry.name if config.summarize else "", e)
+        if err is None:
+            raise
+        raise err from None
+    return {"profiles": profiles, "summaries": summaries}

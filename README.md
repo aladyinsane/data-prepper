@@ -8,7 +8,7 @@ Background and design decisions are in `OVERVIEW.md`. Where things stand is in `
 
 Everything below was run on the laptop (Python 3.14.6, SQLite 3.50.4). It has not been run on the remote desktop yet.
 
-The load, clean, model, and merge stages exist so far. Run these from the repo folder:
+All five stages exist: load, clean, model, merge, and summarize. `run` does all five in order, with one command. Run these from the repo folder:
 
 ```
 python -m data_prepper run <dataset folder> [--data-root <folder>] [--runs <folder>]
@@ -32,7 +32,7 @@ python tests/large_file_check.py
   - The report has, per table: rows in, rows out, rows rejected, rejects by single problem, nulls per column (in `clean_<table>`), duplicate keys, up to 20 duplicate key values, exact duplicate rows, and seconds. Duplicate keys are counted on `clean_<table>` as the number of key values on more than one row. Exact duplicate rows are the extra copies (three identical rows count as 2), compared on the typed, trimmed values. A table with no `key` skips the key check.
   - Checks: rows in = rows out + rows rejected (error), no duplicate keys (error), no exact duplicate rows (warn), no rejected rows (warn). Rejects alone do not stop the run.
   - If load fails an error check, the run stops there and clean does not run.
-- `selftest` builds small made-up datasets in a temp folder and checks the load, clean, model, and merge stages against known answers. It needs no data files.
+- `selftest` builds small made-up datasets in a temp folder and checks all five stages against known answers. It needs no data files.
 - The model stage runs the rule files named in the config's `model` section and writes `reports/03-model.json`. See "Writing rules" below.
 - `tests/large_file_check.py` is not part of the normal test run. It makes 200 MB and 1 GB made-up files, so it needs Windows, a few minutes, and about 1.5 GB of temp disk.
 
@@ -42,7 +42,7 @@ Example, HCRIS FY2023 from the read-only daita copy:
 python -m data_prepper run datasets/hcris --data-root C:\dev\daita\data\bronze\cms-hcris-hospital-2552-10\files\20260928T081652Z_fy2023
 ```
 
-With load, clean, and model that took about 3.5 minutes and made a 5.8 GB `work.db` (every stage keeps its tables).
+With all five stages that took about 5.5 minutes and made a 7.4 GiB `work.db` (every stage keeps its tables).
 
 Python 3.13 and SQLite 3.45.3 (the remote desktop) were not available here, so neither was tested. The unit tests and selftest also pass on Python 3.12.15, so nothing newer than 3.12 is in use.
 
@@ -61,6 +61,32 @@ The merge stage joins other tables onto a main table and writes `reports/04-merg
 - Checks per join, in order (all severity error): right side unique on the `on` columns; for `one_to_one`, left side unique too; the join columns have the same stored type on both sides (integer and real count as one type; a side with no values passes); rows after = rows before; match rate at least `min_match_rate`. The first three run before the join and all three are reported; if one fails, the join is not done. A failure in the last two drops the new table, so no `merged_` table is written for that join. Rows with a NULL in the key are left out of the uniqueness checks, since they never match.
 - After a failed join, later joins on the same left table are reported as `skipped`. Joins on other left tables still run. Then the run exits 1.
 - The report has, per join: `left`, `right`, `on`, `expect`, `rows_before`, `rows_after`, `left_rows_matched`, `left_rows_unmatched` (a key with no match; null keys are counted apart), `left_rows_null_key`, `match_rate` (matched over rows before; null when the left is empty), `right_rows_unused`, up to 20 unmatched keys with their row counts, `checks`, `seconds`. A join stopped by checks 1 to 3 has only the first of these filled in.
+
+## Summarize
+
+The summarize stage writes the grouped summaries the config's `summarize` section asks for, plus a profile of every column. It writes `reports/05-summarize.json` and one CSV per summary at `out/<name>.csv` in the run folder. A table name reads `merged_<table>` if the merge stage made it, otherwise `model_<table>`. The `summarize` section is a list. There are two kinds of entry.
+
+Built in, a row count and a sum per column, optionally more aggregations:
+
+```
+{"table": "visits", "group_by": ["county"], "totals": ["paid_amount"], "name": "visits_by_county",
+ "aggregates": [{"column": "paid_amount", "fn": "avg"}, {"column": "visit_date", "fn": "max"}]}
+```
+
+- `group_by` has one or more columns. `totals` has zero or more `integer` or `number` columns. `name` is optional; the default is the table name, `_by_`, and the group columns joined with `_`. `fn` is `avg` (numeric columns only), `min`, `max`, `count` (non-null values) or `count_distinct`. Nulls are left out of all of them.
+- The CSV has a header, then the group columns, `rows`, `sum_<column>` for each total, then `<fn>_<column>` for each aggregate in the order listed. It is sorted by the group columns (a null group sorts first and is an empty field), UTF-8, with LF line ends, and is streamed from the query.
+
+Written as SQL, for medians, percentiles, ratios, or a summary across tables:
+
+```
+{"name": "paid_quartiles_by_county", "sql": "summaries/paid_quartiles_by_county.sql"}
+```
+
+- The file holds exactly one `select` (it may start with `with`), checked like a rule file; no header comments are needed. It reads any table by its plain name (which means `merged_<table>` when that exists, otherwise `model_<table>`). The result is written in the order the query gives, with the query's column names as the header. SQLite 3.45.3 has no median function; use window functions (`row_number`, `ntile`, `percent_rank`). `name` is required, and an entry has `sql`, or `table` and `group_by`, never both.
+- Config errors (exit 2, before anything runs): an unknown table or column, a `totals` or `avg` column that is not integer or number, an unknown `fn`, an entry that mixes the two kinds, a SQL file that is missing or is not one `select`, a missing `name` on a SQL entry, two entries with the same name (not case sensitive), or two output columns with the same name. The config is checked against the columns listed in `tables` plus the ones a merge brings over, so a column a model rule adds cannot be used. A SQL error found when a SQL summary runs also exits 2, with one line.
+- Checks for a built-in summary (both severity error): the `rows` column adds up to the table's row count, and each `sum_<column>` adds up to a plain `sum()` over the table. `integer` totals must be equal; `number` totals may differ by a relative 1e-9. Aggregates and SQL summaries are not checked this way (`"checked": false` for SQL summaries), so checking those is on whoever wrote them.
+- The profile has, for each table a built-in summary reads: `count` (non-null), `nulls`, `distinct`, `min` and `max` for every column except `_file` and `_row`, the rows, and the seconds taken.
+- The report has the profiles, and per summary: `name`, `kind`, `file`, `table_read`, `groups` (rows written), `grand_totals`, `checked`, `checks`, `seconds`. If an error check failed the report is written and the run exits 1.
 
 ## Writing rules
 

@@ -6,7 +6,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import clean, load, merge, model
+from . import clean, load, merge, model, summarize
 from .config import ConfigError, load_config
 
 # (report number, stage name, function). Later chunks add their stage here.
@@ -15,6 +15,7 @@ STAGES = [
     (2, "clean", clean.run_stage),
     (3, "model", model.run_stage),
     (4, "merge", merge.run_stage),
+    (5, "summarize", summarize.run_stage),
 ]
 
 
@@ -80,6 +81,8 @@ def failed_errors(report):
             bad.append({"name": f"{r['table']}: {r['file']}", "count": r["rows_failing"]})
     for j in report.get("joins", []):
         bad += [c for c in j.get("checks", []) if c["severity"] == "error" and c["status"] == "fail"]
+    for sm in report.get("summaries", []):
+        bad += [c for c in sm.get("checks", []) if c["severity"] == "error" and c["status"] == "fail"]
     return bad
 
 

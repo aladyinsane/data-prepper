@@ -4,6 +4,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- Summarize (from 010; say if either should change): (1) `work.db` came to 9.6 times the source text, against the ADR's 3 to 4 times. Default: keep every stage's tables as now. (2) The column profile of NMRC takes 78 s of the 97 s summarize stage. Default: fine as it is.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 - Merge stage, four definition calls built as defaults in 009 (from its check; say if any should change):
@@ -14,7 +15,7 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-- [010](chunks/010-summarize-stage.md): the summarize stage, being built.
+- [010](chunks/010-summarize-stage.md): the summarize stage. [PR #19](https://github.com/aladyinsane/data-prepper/pull/19) open, fix round after a qa-peer pass; waiting on re-check and merge. HCRIS FY2023: default summary 254,458 groups, both checks pass; full five-stage run 5 min 30 s; `work.db` 7.4 GiB (9.6 times the source text).
 
 ## Ready
 
