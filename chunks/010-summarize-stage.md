@@ -125,7 +125,7 @@ Run on: Python 3.14.6, SQLite 3.50.4 (Windows, Harold). Python 3.13 and SQLite 3
 - `data_prepper/run.py`: the stage entry and failed-check reading.
 - `data_prepper/selftest.py`: summarize in the passing merge dataset (an `amt` column added to its visits).
 - `datasets/hcris/dataset.json`, `datasets/hcris/summaries/reports_per_provider.sql`: the two HCRIS summaries.
-- `tests/test_summarize.py`: 30 tests.
+- `tests/test_summarize.py`: 32 tests.
 - `README.md`: a Summarize section, the five-stage command, and the outputs.
 
 **Not checked:** Python 3.13 and SQLite 3.45.3 (not available here). Whether the `distinct` profile is acceptable on a table with hundreds of columns and tens of millions of rows (the made-up wide benchmark was not rerun).

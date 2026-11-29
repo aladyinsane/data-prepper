@@ -148,6 +148,128 @@ class ExactSum(unittest.TestCase):
         self.assertLess(len(partials), 40)  # bounded, not one entry per value
 
 
+class SumsCheckScale(SummarizeCase):
+    def test_net_zero_column_passes_the_sums_check(self):
+        # 0.1 + 0.2 - 0.3 nets to 5.5e-17, not 0. The old check measured against that net total and failed.
+        vals = [("a", 0.1), ("b", 0.2), ("c", -0.3), ("a", 1e6), ("b", -1e6)]
+        text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(vals))
+        self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_big_integers_do_not_overflow_the_check(self):
+        # the sum is small but sum(abs()) would overflow int64; integer totals must not read it
+        for vals in ([9 * 10 ** 18, -9 * 10 ** 18, 5], [-2 ** 63, 2 ** 63 - 1, 1]):
+            text = "id,county,n\n" + "".join(f"V{i},a,{v}\n" for i, v in enumerate(vals))
+            self.write("visits.csv", text)
+            cols = {"id": {"type": "text"}, "county": {"type": "text"}, "n": {"type": "integer"}}
+            self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                     summarize=[{"table": "visits", "group_by": ["county"], "totals": ["n"]}]))
+            self.ok()
+            self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def _selftest_with_stages(self, replace):
+        import contextlib
+        import io
+        from data_prepper import selftest
+
+        def only_for_the_passing_merge_dataset(real, mine):
+            def fn(run, con, config, data_root):
+                if config.dataset != "selftest_merge_pass":
+                    return real(run, con, config, data_root)
+                return mine(real, run, con, config, data_root)
+            return fn
+
+        stages = [(n, name, only_for_the_passing_merge_dataset(fn, replace[n]) if n in replace else fn)
+                  for n, name, fn in selftest.run_mod.STAGES]
+        out = io.StringIO()
+        with mock.patch.object(selftest.run_mod, "STAGES", stages), contextlib.redirect_stdout(out):
+            code = selftest.main()
+        return code, out.getvalue()
+
+    def test_selftest_names_the_stage_that_raised(self):
+        # The label comes from the stage, not the error text: any kind of error inside summarize is a summarize failure.
+        import sqlite3
+
+        def raiser(exc):
+            def fn(real, *a):
+                raise exc
+            return fn
+
+        for exc in (ValueError("amt_by_county: SQL error: made up"), OSError("no space left on device"),
+                    sqlite3.OperationalError("database or disk is full"), KeyError("bug")):
+            with self.subTest(exc=type(exc).__name__):
+                code, text = self._selftest_with_stages({5: raiser(exc)})
+                self.assertEqual(code, 1)
+                self.assertIn("FAIL summarize: run stopped:", text)
+                self.assertNotIn("FAIL merge", text)
+        code, text = self._selftest_with_stages({4: raiser(OSError("made up"))})
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL merge: run stopped:", text)
+        self.assertNotIn("FAIL summarize", text)
+
+        # the merge report itself fails partway (a value json cannot write): a half-written 04-merge.json is left
+        def unwritable_merge_report(real, *a):
+            body = real(*a)
+            body["joins"][0]["unwritable"] = {1, 2}
+            return body
+
+        with self.subTest(case="partial merge report"):
+            code, text = self._selftest_with_stages({4: unwritable_merge_report})
+            self.assertEqual(code, 1)
+            self.assertIn("FAIL merge: run stopped:", text)
+            self.assertNotIn("FAIL summarize", text)
+
+    def test_selftest_reports_a_run_that_ends_before_summarize(self):
+        # the merge report looks right but the run exits 1 (one more failed error check), so summarize never runs:
+        # there is no 05-summarize.json, and that is reported, not a crash
+        def merge_with_a_failed_check(real, *a):
+            body = real(*a)
+            body["joins"][0]["checks"].append({"name": "made up", "severity": "error", "status": "fail", "count": 1})
+            return body
+
+        code, text = self._selftest_with_stages({4: merge_with_a_failed_check})
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL merge", text)
+        self.assertIn("the run stopped before summarize", text)
+        self.assertIn("SKIP summarize", text)
+
+    def test_number_column_of_big_whole_values_does_not_overflow_the_check(self):
+        # a number total whose stored values are all whole integers (a model cast): sum(abs()) would overflow, total(abs()) does not
+        text = "id,county,paid" + chr(10) + "".join(f"V{i},a,{v}" + chr(10) for i, v in enumerate([9 * 10 ** 18, -9 * 10 ** 18, 5]))
+        self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write("rules/whole.sql", "-- kind: transform" + chr(10) + "-- store the values as whole numbers" + chr(10)
+                   + "select id, county, cast(paid as integer) as paid from visits;" + chr(10))
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 model={"visits": ["rules/whole.sql"]},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_smallest_integer_in_a_number_column_does_not_overflow_the_check(self):
+        # abs() of the smallest 64-bit integer overflows; the scale reads the value as a float first
+        self.write("visits.csv", "id,county,paid" + chr(10) + "V1,a,-9223372036854775808" + chr(10) + "V2,a,3" + chr(10))
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write("rules/whole.sql", "-- kind: transform" + chr(10) + "-- store the values as whole numbers" + chr(10)
+                   + "select id, county, cast(paid as integer) as paid from visits;" + chr(10))
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 model={"visits": ["rules/whole.sql"]},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_close_enough_scale(self):
+        ce = summarize.close_enough
+        self.assertTrue(ce(5.5e-17, 0.0, "number", scale=1e6))  # rounding noise next to big values
+        self.assertFalse(ce(1.0, 0.0, "number", scale=1e6))  # a real gap of 1 still fails
+        self.assertFalse(ce(5, 6, "integer", scale=1e6))  # integers stay exact
+        self.assertFalse(ce(1e-3, 0.0, "number"))  # no scale: falls back to the larger value
+
+
 class SqlSummary(SummarizeCase):
     def test_median_with_window_functions(self):
         self.write("summaries/median.sql", MEDIAN_SQL)

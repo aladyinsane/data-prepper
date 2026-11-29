@@ -17,7 +17,7 @@ from .model import json_value
 DISK_ERRORS = {sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPEN, sqlite3.SQLITE_READONLY,
                sqlite3.SQLITE_PERM, sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED, sqlite3.SQLITE_CORRUPT,
                sqlite3.SQLITE_NOTADB}
-FLOAT_TOLERANCE = 1e-9  # relative; adding decimals in another order changes the last digits
+FLOAT_TOLERANCE = 1e-9  # relative to the sum of absolute values; adding decimals in another order changes the last digits
 SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "count({c})",
           "count_distinct": "count(DISTINCT {c})"}
 
@@ -76,12 +76,15 @@ def add_exact(partials, x):
     partials[i:] = [x]
 
 
-def close_enough(a, b, kind):
+def close_enough(a, b, kind, scale=None):
+    """scale is the sum of the absolute values: rounding error follows it, not the net total (which can be near 0)."""
     if a is None or b is None:
         return a is None and b is None
     if kind == "integer":
         return a == b
-    return a == b or abs(a - b) <= FLOAT_TOLERANCE * max(abs(a), abs(b))
+    if scale is None:
+        scale = max(abs(a), abs(b))
+    return a == b or abs(a - b) <= FLOAT_TOLERANCE * scale
 
 
 def run_builtin(con, entry, source, path):
@@ -132,8 +135,11 @@ def run_builtin(con, entry, source, path):
         kind = entry.total_types[c]
         total, any_value = added[c]
         total = None if not any_value else (total if kind == "integer" else math.fsum(total))
-        plain = con.execute(f"SELECT sum({q(c)}) FROM {q(source)}").fetchone()[0]
-        ok = close_enough(total, plain, kind)
+        # The scale is only for number totals (integer totals are compared exactly). It is read as a float:
+        # total() never raises on overflow, and abs() of the smallest 64-bit integer does, so the cast comes first.
+        scale_sql = "NULL" if kind == "integer" else f"total(abs(CAST({q(c)} AS REAL)))"
+        plain, scale = con.execute(f"SELECT sum({q(c)}), {scale_sql} FROM {q(source)}").fetchone()
+        ok = close_enough(total, plain, kind, scale)
         grand["sum_" + c] = json_value(total)
         diff = None if total is None or plain is None else abs(total - plain)
         checks.append(check(f"{entry.name}: sum_{c} adds up to the sum of {c} over {source}",
