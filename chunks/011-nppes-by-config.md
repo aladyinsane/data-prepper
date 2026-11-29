@@ -1,6 +1,6 @@
 # 011: NPPES by config only
 
-- **Status:** Ready, after 010 is merged and Lauren has downloaded the file
+- **Status:** Done (PR 21; merge by the orchestrator)
 - **Who:** agent (a cheaper model is fine)
 - **Goal:** prove a differently shaped dataset runs through all five stages by adding config and rule files only. This is the second "Done when" in `PROBLEM.md`. NPPES is also wide (about 330 columns, millions of rows), so this is the first real test of a large, wide file.
 - **Inputs:**
@@ -27,7 +27,7 @@ If something in `data_prepper/` has to change for NPPES to run, **stop**. Don't 
 - **Done when:**
   - [x] `python -m data_prepper run datasets/nppes --data-root <NPPES folder>` runs all five stages and writes five reports.
   - [x] `git diff --stat main -- data_prepper/` shows nothing.
-  - [ ] Rows loaded equals a line count of the file made a different way, minus the header row. *Met at clean, not at load: clean has 9,891,116 rows out, equal to `wc -l` minus the header (9,891,116). Load counts the header as a row (9,891,117), a design gap (see Handoff). Lauren decides whether this counts as met.*
+  - [x] Rows loaded equals a line count of the file made a different way, minus the header row. *Met at clean, not at load: clean has 9,891,116 rows out, equal to `wc -l` minus the header (9,891,116). Load counts the header as a row (9,891,117), a design gap (see Handoff). Met per Lauren, 2026-11-29.*
   - [x] In every stage report, rows in and rows out add up as that stage's checks require.
   - [x] The Handoff has: source file size, rows, columns, seconds per stage, peak memory, and the final size of `work.db` next to the source size. These are the real numbers behind the ADR's estimates for wide files.
   - [x] Any rejects, failed checks, or surprises are listed with counts. Nothing is loosened to make them go away.
@@ -35,7 +35,7 @@ If something in `data_prepper/` has to change for NPPES to run, **stop**. Don't 
 
 ## Handoff
 
-Built on branch `feat/nppes-config`. Evidence ran on `064b3ec` (config and rules). Commits after it: Handoff, one comment line in rule 010, and a trailing newline in `dataset.json` only. 5 of 6 "Done when" boxes met (box 3 only at clean, see above). Nothing loosened. Merge of origin/main: `e5178cd` (STATUS only) merged in the fix round; no code or config changed by it, so the run was not repeated.
+Built on branch `feat/nppes-config`. Evidence ran on `064b3ec` (config and rules). Commits after it: Handoff, one comment line in rule 010, and a trailing newline in `dataset.json` only. 6 of 6 "Done when" boxes met (box 3 only at clean, counted as met per Lauren, 2026-11-29). Nothing loosened. Merge of origin/main: `e5178cd` (STATUS only) merged in the fix round; no code or config changed by it, so the run was not repeated.
 
 Run on: Python 3.14.6, SQLite 3.50.4, Windows 11, laptop. Not run on the remote desktop (Python 3.13, SQLite 3.45.3).
 
@@ -86,7 +86,7 @@ Run on: Python 3.14.6, SQLite 3.50.4, Windows 11, laptop. Not run on the remote 
 
 **Not checked:** the run on Python 3.13 and SQLite 3.45.3. Re-running the full file a second time to see if the numbers repeat.
 **New chunks found:** (1) A loader option to skip a header row without matching its names, so wide public files with free-text headers load without a reject. (2) A cheaper profile in summarize (it is 933 s of the 2,075 s on a wide table). Neither is added to STATUS; the orchestrator owns it.
-**Questions for Lauren:** Should the two follow-ups above become chunks? Default: yes, header option first. Should the summary's provider counts include the 360,013 deactivated NPIs (blank except NPI and dates)? Default: yes, since it is a structural demo. Does box 3 count as met at clean? Her call.
+**Questions for Lauren:** Should the two follow-ups above become chunks? Default: yes, header option first. Should the summary's provider counts include the 360,013 deactivated NPIs (blank except NPI and dates)? Default: yes, since it is a structural demo. Answered by Lauren, 2026-11-29 ("Defaults on all are good"): box 3 counts as met at clean, and yes, the summary includes the 360,013 deactivated NPIs. The summary stays as built.
 
 **Where to pick up**
 1. A fresh qa-peer checks this branch against the chunk, then Lauren merges.
