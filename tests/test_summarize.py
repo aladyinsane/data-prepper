@@ -1,0 +1,281 @@
+import csv
+import json
+import unittest
+from unittest import mock
+
+from helpers import Case, config, src
+from data_prepper import summarize
+
+# Seven rows with totals worked out by hand. Two rows have no county (a null group).
+VISITS = (
+    "id,county,kind,paid,n,day\n"
+    "V1,N,a,10.5,2,2023-01-05\n"
+    "V2,N,a,4.5,3,2023-02-01\n"
+    "V3,N,b,,1,2023-01-01\n"
+    "V4,S,a,7,,2023-03-01\n"
+    "V5,,a,3,5,\n"
+    "V6,,b,,,\n"
+    "V7,S,a,1,2,2023-03-05\n"
+)
+VCOLS = {"id": {"type": "text"}, "county": {"type": "text"}, "kind": {"type": "text"},
+         "paid": {"type": "number"}, "n": {"type": "integer"},
+         "day": {"type": "date", "format": "%Y-%m-%d"}}
+
+MEDIAN_SQL = (
+    "-- median of paid in each county, with window functions\n"
+    "with r as (select county, paid, row_number() over (partition by county order by paid) rn,\n"
+    "                  count(*) over (partition by county) n\n"
+    "           from visits where paid is not null)\n"
+    "select county, avg(paid) as median_paid from r\n"
+    "where rn in ((n + 1) / 2, (n + 2) / 2) group by county order by county;\n"
+)
+
+
+def by_county(**kw):
+    e = {"table": "visits", "group_by": ["county"], "totals": ["paid", "n"]}
+    e.update(kw)
+    return e
+
+
+class SummarizeCase(Case):
+    def make(self, summarize_cfg, extra=None, visits=VISITS):
+        self.write("visits.csv", visits)
+        cfg = config({"visits": {"source": src("visits.csv"), "columns": VCOLS}}, summarize=summarize_cfg)
+        cfg.update(extra or {})
+        self.write_config(cfg)
+
+    def report(self):
+        return json.loads((self.latest_run() / "reports" / "05-summarize.json").read_text(encoding="utf-8"))
+
+    def rows(self, name):
+        with open(self.latest_run() / "out" / f"{name}.csv", encoding="utf-8", newline="") as f:
+            return list(csv.reader(f))
+
+    def ok(self):
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+
+
+class BuiltIn(SummarizeCase):
+    def test_counts_and_sums_with_a_null_group(self):
+        self.make([by_county()])
+        self.ok()
+        self.assertEqual(self.rows("visits_by_county"), [
+            ["county", "rows", "sum_paid", "sum_n"],
+            ["", "2", "3.0", "5"],  # null group first, empty field
+            ["N", "3", "15.0", "6"],
+            ["S", "2", "8.0", "2"],
+        ])
+        s = self.report()["summaries"][0]
+        self.assertEqual((s["name"], s["file"], s["table_read"], s["groups"], s["checked"]),
+                         ("visits_by_county", "out/visits_by_county.csv", "model_visits", 3, True))
+        self.assertEqual(s["grand_totals"], {"rows": 7, "sum_paid": 26.0, "sum_n": 13})
+        self.assertEqual([c["status"] for c in s["checks"]], ["pass"] * 3)
+
+    def test_two_group_columns_sorted_and_no_totals(self):
+        self.make([{"table": "visits", "group_by": ["kind", "county"], "name": "kc"}])
+        self.ok()
+        self.assertEqual(self.rows("kc"), [["kind", "county", "rows"], ["a", "", "1"], ["a", "N", "2"],
+                                           ["a", "S", "2"], ["b", "", "1"], ["b", "N", "1"]])
+
+    def test_default_name(self):
+        self.make([{"table": "visits", "group_by": ["county", "kind"]}])
+        self.ok()
+        self.assertEqual(self.report()["summaries"][0]["name"], "visits_by_county_kind")
+        self.assertTrue((self.latest_run() / "out" / "visits_by_county_kind.csv").is_file())
+
+    def test_each_aggregate_ignores_nulls(self):
+        aggs = [{"column": "paid", "fn": "avg"}, {"column": "day", "fn": "min"}, {"column": "day", "fn": "max"},
+                {"column": "paid", "fn": "count"}, {"column": "kind", "fn": "count_distinct"}]
+        self.make([by_county(totals=[], aggregates=aggs, name="agg")])
+        self.ok()
+        self.assertEqual(self.rows("agg"), [
+            ["county", "rows", "avg_paid", "min_day", "max_day", "count_paid", "count_distinct_kind"],
+            ["", "2", "3.0", "", "", "1", "2"],  # V6 has no paid and no day
+            ["N", "3", "7.5", "2023-01-01", "2023-02-01", "2", "2"],  # V3 has no paid
+            ["S", "2", "4.0", "2023-03-01", "2023-03-05", "2", "1"],
+        ])
+        s = self.report()["summaries"][0]
+        self.assertTrue(s["checked"])  # rows still checked; only totals and rows are
+
+    def test_totals_come_before_aggregates_in_the_listed_order(self):
+        aggs = [{"column": "n", "fn": "max"}, {"column": "n", "fn": "min"}]
+        self.make([by_county(totals=["n"], aggregates=aggs, name="o")])
+        self.ok()
+        self.assertEqual(self.rows("o")[0], ["county", "rows", "sum_n", "max_n", "min_n"])
+
+    def test_profile(self):
+        self.make([by_county()])
+        self.ok()
+        p = self.report()["profiles"]["visits"]
+        self.assertEqual((p["table_read"], p["rows"]), ("model_visits", 7))
+        self.assertNotIn("_file", p["columns"])
+        self.assertNotIn("_row", p["columns"])
+        self.assertIn("seconds", p)
+        cols = p["columns"]
+        self.assertEqual(cols["kind"], {"count": 7, "nulls": 0, "distinct": 2, "min": "a", "max": "b"})
+        self.assertEqual(cols["n"], {"count": 5, "nulls": 2, "distinct": 4, "min": 1, "max": 5})
+        self.assertEqual(cols["paid"], {"count": 5, "nulls": 2, "distinct": 5, "min": 1.0, "max": 10.5})
+        self.assertEqual(cols["day"], {"count": 5, "nulls": 2, "distinct": 5, "min": "2023-01-01", "max": "2023-03-05"})
+        self.assertEqual(cols["county"]["nulls"], 2)
+
+    def test_failed_check_writes_the_report_and_exits_1(self):
+        self.make([by_county()])
+        with mock.patch.object(summarize, "close_enough", return_value=False):
+            code, out, err = self.run_cli()
+        self.assertEqual(code, 1)
+        self.assertIn("FAILED (error)", out)
+        s = self.report()["summaries"][0]
+        self.assertEqual([c["status"] for c in s["checks"]], ["pass", "fail", "fail"])
+
+    def test_no_summarize_section_still_writes_a_report(self):
+        self.make([])
+        self.ok()
+        self.assertEqual(self.report()["summaries"], [])
+
+
+class SqlSummary(SummarizeCase):
+    def test_median_with_window_functions(self):
+        self.write("summaries/median.sql", MEDIAN_SQL)
+        self.make([{"name": "median_paid", "sql": "summaries/median.sql"}])
+        self.ok()
+        self.assertEqual(self.rows("median_paid"), [["county", "median_paid"], ["", "3.0"], ["N", "7.5"], ["S", "4.0"]])
+        s = self.report()["summaries"][0]
+        self.assertEqual((s["checked"], s["checks"], s["groups"], s["kind"]), (False, [], 3, "sql"))
+
+    def test_sql_keeps_the_query_order(self):
+        self.write("s.sql", "select county, count(*) as c from visits where county is not null group by county order by county desc;")
+        self.make([{"name": "d", "sql": "s.sql"}])
+        self.ok()
+        self.assertEqual(self.rows("d"), [["county", "c"], ["S", "2"], ["N", "3"]])
+
+    def test_sql_error_is_exit_2_in_one_line(self):
+        self.write("s.sql", "select nope from visits")
+        self.make([{"name": "bad", "sql": "s.sql"}])
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("bad: SQL error", err)
+
+
+CLINICS = "clinic,county\nC1,North\nC2,South\n"
+V2 = "id,clinic\nV1,C1\nV2,C1\nV3,C2\nV4,C2\nV5,C2\n"
+
+
+class WhichTable(Case):
+    def make(self, with_merge, summarize_cfg):
+        self.write("visits.csv", V2)
+        self.write("clinics.csv", CLINICS)
+        cfg = config({"visits": {"source": src("visits.csv"), "columns": {"id": {"type": "text"}, "clinic": {"type": "text"}}},
+                      "clinics": {"source": src("clinics.csv"),
+                                  "columns": {"clinic": {"type": "text"}, "county": {"type": "text"}}}},
+                     summarize=summarize_cfg)
+        if with_merge:
+            cfg["merge"] = [{"left": "visits", "right": "clinics", "on": ["clinic"], "expect": "many_to_one",
+                             "columns": ["county"]}]
+        self.write_config(cfg)
+
+    def summaries(self):
+        p = self.latest_run() / "reports" / "05-summarize.json"
+        return json.loads(p.read_text(encoding="utf-8"))["summaries"]
+
+    def test_reads_merged_table_when_it_exists(self):
+        self.write("s.sql", "select county, count(*) as n from visits group by county order by county;")
+        self.make(True, [{"table": "visits", "group_by": ["county"]}, {"name": "viasql", "sql": "s.sql"}])
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+        a, b = self.summaries()
+        self.assertEqual(a["table_read"], "merged_visits")
+        with open(self.latest_run() / "out" / "visits_by_county.csv", encoding="utf-8", newline="") as f:
+            self.assertEqual(list(csv.reader(f)), [["county", "rows"], ["North", "2"], ["South", "3"]])
+        with open(self.latest_run() / "out" / "viasql.csv", encoding="utf-8", newline="") as f:
+            self.assertEqual(list(csv.reader(f)), [["county", "n"], ["North", "2"], ["South", "3"]])  # the plain name too
+
+    def test_reads_model_table_when_there_is_no_merged_table(self):
+        self.make(True, [{"table": "clinics", "group_by": ["county"]}])  # clinics is the right side: no merged_clinics
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.summaries()[0]["table_read"], "model_clinics")
+        self.assertEqual(self.query("select count(*) from sqlite_master where name = 'merged_clinics'"), [(0,)])
+
+    def test_reads_model_table_when_nothing_is_merged(self):
+        self.make(False, [{"table": "visits", "group_by": ["clinic"]}])
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.summaries()[0]["table_read"], "model_visits")
+
+    def test_group_by_a_brought_column_needs_the_merge_in_the_config(self):
+        self.make(False, [{"table": "visits", "group_by": ["county"]}])
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("'county' is not a column of 'visits'", err)
+
+
+class ConfigErrors(SummarizeCase):
+    def bad(self, entries, text):
+        self.make(entries)
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn(text, err)
+        self.assertFalse(self.runs.exists())  # before anything runs
+
+    def test_unknown_table(self):
+        self.bad([by_county(table="nope")], "summarize[0].table")
+
+    def test_unknown_group_column(self):
+        self.bad([by_county(group_by=["nope"])], "'nope' is not a column of 'visits'")
+
+    def test_unknown_total_column(self):
+        self.bad([by_county(totals=["nope"])], "'nope' is not a column of 'visits'")
+
+    def test_unknown_aggregate_column(self):
+        self.bad([by_county(aggregates=[{"column": "nope", "fn": "min"}])], "'nope' is not a column")
+
+    def test_text_total(self):
+        self.bad([by_county(totals=["kind"])], "a total needs integer or number")
+
+    def test_date_total(self):
+        self.bad([by_county(totals=["day"])], "a total needs integer or number")
+
+    def test_avg_of_text(self):
+        self.bad([by_county(aggregates=[{"column": "kind", "fn": "avg"}])], "avg needs integer or number")
+
+    def test_unknown_fn(self):
+        self.bad([by_county(aggregates=[{"column": "paid", "fn": "median"}])], "unknown fn 'median'")
+
+    def test_mixed_kinds(self):
+        self.write("s.sql", "select 1")
+        self.bad([{"name": "m", "table": "visits", "group_by": ["county"], "sql": "s.sql"}], "cannot also have table")
+
+    def test_sql_file_missing(self):
+        self.bad([{"name": "m", "sql": "nope.sql"}], "not found")
+
+    def test_sql_file_is_not_one_select(self):
+        self.write("a.sql", "select 1; select 2;")
+        self.bad([{"name": "m", "sql": "a.sql"}], "2 statements found")
+        self.write("b.sql", "delete from visits;")
+        self.bad([{"name": "m", "sql": "b.sql"}], "must be a select")
+        self.write("c.sql", "-- only a comment\n")
+        self.bad([{"name": "m", "sql": "c.sql"}], "no statement found")
+
+    def test_sql_needs_a_name(self):
+        self.write("s.sql", "select 1")
+        self.bad([{"sql": "s.sql"}], "summarize[0].name")
+
+    def test_same_name_twice(self):
+        self.bad([by_county(), by_county()], "used by another summary")
+        self.bad([by_county(name="x"), by_county(name="X")], "used by another summary")
+
+    def test_two_output_columns_with_one_name(self):
+        self.bad([by_county(totals=["n", "n"])], "two output columns")
+
+    def test_missing_group_by_and_bad_shapes(self):
+        self.bad([{"table": "visits"}], "summarize[0].group_by")
+        self.bad([by_county(group_by=[])], "at least one")
+        self.bad([by_county(extra=1)], "unknown key")
+        self.bad([by_county(name="has space")], "not a valid name")
+
+
+if __name__ == "__main__":
+    unittest.main()

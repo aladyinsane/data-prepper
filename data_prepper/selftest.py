@@ -4,10 +4,11 @@ Needs no data files, so it is the check to run on the remote desktop.
 Three datasets: one with rows of the wrong field count (the run stops after load,
 on purpose), one for the clean stage (stops after clean, on purpose), and one for
 the model stage, which runs every stage to the end. The merge stage has two more
-datasets of its own. Later chunks add their stage to the last one.
+datasets of its own; the one that passes also carries the summarize stage.
 """
 
 import contextlib
+import csv
 import hashlib
 import io
 import json
@@ -222,7 +223,7 @@ def check_model(run, code, expect_code, expect_status, expect_ids, expect_rows):
 
 # The merge dataset: visits (left) joined to clinics (right). V4 has a clinic that is not
 # in clinics, V5 has no clinic, and C3 is a clinic no visit uses.
-MERGE_VISITS = "id,clinic\nV1,C1\nV2,C1\nV3,C2\nV4,C9\nV5,\n"
+MERGE_VISITS = "id,clinic,amt\nV1,C1,10\nV2,C1,5\nV3,C2,7\nV4,C9,1\nV5,,3\n"
 MERGE_CLINICS = "clinic,county\nC1,North\nC2,South\nC3,East\n"
 MERGE_CLINICS_DUP = MERGE_CLINICS + "C1,West\n"  # C1 twice: the join must stop
 
@@ -235,12 +236,14 @@ def make_merge_dataset(folder, name, clinics):
         "dataset": name,
         "tables": {
             "visits": {"source": dict(src, path="visits.csv"),
-                       "columns": {"id": {"type": "text"}, "clinic": {"type": "text"}}},
+                       "columns": {"id": {"type": "text"}, "clinic": {"type": "text"},
+                                   "amt": {"type": "integer"}}},
             "clinics": {"source": dict(src, path="clinics.csv"),
                         "columns": {"clinic": {"type": "text"}, "county": {"type": "text"}}},
         },
         "merge": [{"left": "visits", "right": "clinics", "on": ["clinic"], "expect": "many_to_one",
                    "columns": ["county"]}],
+        "summarize": [{"table": "visits", "group_by": ["county"], "totals": ["amt"], "name": "amt_by_county"}],
     }
     (folder / "dataset.json").write_text(json.dumps(config), encoding="utf-8")
     (folder / "visits.csv").write_text(MERGE_VISITS, encoding="utf-8", newline="")
@@ -273,6 +276,27 @@ def check_merge(run, code, expect_code):
             problems.append("merged_visits was written for a join that failed")
     if code != expect_code:
         problems.append(f"exit code {code}, expected {expect_code}")
+    if expect_code == 0:
+        problems += check_summarize(run)
+    return problems
+
+
+def check_summarize(run):
+    """Compare the summarize report and CSV to the known answers (the county of a visit comes from the merge)."""
+    problems = []
+    report = json.loads((run.reports_dir / "05-summarize.json").read_text(encoding="utf-8"))
+    s = report["summaries"][0]
+    if (s["table_read"], s["groups"], s["checked"]) != ("merged_visits", 3, True):
+        problems.append(f"summary table/groups/checked {(s['table_read'], s['groups'], s['checked'])}")
+    if [c["status"] for c in s["checks"]] != ["pass", "pass"]:
+        problems.append(f"summary checks {[c['status'] for c in s['checks']]}")
+    with open(run.out_dir / "amt_by_county.csv", encoding="utf-8", newline="") as f:
+        rows = list(csv.reader(f))
+    if rows != [["county", "rows", "sum_amt"], ["", "2", "4"], ["North", "2", "15"], ["South", "1", "7"]]:
+        problems.append(f"amt_by_county.csv {rows}")
+    amt = report["profiles"]["visits"]["columns"]["amt"]
+    if amt != {"count": 5, "nulls": 0, "distinct": 5, "min": 1, "max": 10}:
+        problems.append(f"profile of amt {amt}")
     return problems
 
 
