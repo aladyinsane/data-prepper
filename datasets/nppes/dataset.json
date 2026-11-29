@@ -1,0 +1,1070 @@
+{
+  "dataset": "nppes",
+  "note": "CMS NPPES monthly full replacement file, V2 layout (November 2026). Column names are the layout's names in snake case, in file order, taken from NPPES_Data_Dissemination_Readme_v.2.pdf and the file header files. Types follow the layout: NUMBER is integer, DATE is MM/DD/YYYY, everything else VARCHAR is text. Only the layout's NUMBER columns are integer; the EIN and the phone, postal and license fields are text. The data files have a header row, but its names have spaces and brackets, which the config does not allow as column names, so source.header is false and the header row is loaded as one data row; the clean stage rejects it because 'NPI' is not an integer. The summarize section counts providers by entity type and practice location state.",
+  "tables": {
+    "npidata": {
+      "source": {
+        "path": "npidata_pfile_20050523-20261102.csv",
+        "delimiter": ",",
+        "header": false,
+        "encoding": "utf-8"
+      },
+      "columns": {
+        "npi": {
+          "type": "integer",
+          "required": true
+        },
+        "entity_type_code": {
+          "type": "integer"
+        },
+        "replacement_npi": {
+          "type": "integer"
+        },
+        "employer_identification_number_ein": {
+          "type": "text"
+        },
+        "provider_organization_name_legal_business_name": {
+          "type": "text"
+        },
+        "provider_last_name_legal_name": {
+          "type": "text"
+        },
+        "provider_first_name": {
+          "type": "text"
+        },
+        "provider_middle_name": {
+          "type": "text"
+        },
+        "provider_name_prefix_text": {
+          "type": "text"
+        },
+        "provider_name_suffix_text": {
+          "type": "text"
+        },
+        "provider_credential_text": {
+          "type": "text"
+        },
+        "provider_other_organization_name": {
+          "type": "text"
+        },
+        "provider_other_organization_name_type_code": {
+          "type": "text"
+        },
+        "provider_other_last_name": {
+          "type": "text"
+        },
+        "provider_other_first_name": {
+          "type": "text"
+        },
+        "provider_other_middle_name": {
+          "type": "text"
+        },
+        "provider_other_name_prefix_text": {
+          "type": "text"
+        },
+        "provider_other_name_suffix_text": {
+          "type": "text"
+        },
+        "provider_other_credential_text": {
+          "type": "text"
+        },
+        "provider_other_last_name_type_code": {
+          "type": "integer"
+        },
+        "provider_first_line_business_mailing_address": {
+          "type": "text"
+        },
+        "provider_second_line_business_mailing_address": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_city_name": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_state_name": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_postal_code": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_country_code_if_outside_u_s": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_telephone_number": {
+          "type": "text"
+        },
+        "provider_business_mailing_address_fax_number": {
+          "type": "text"
+        },
+        "provider_first_line_business_practice_location_address": {
+          "type": "text"
+        },
+        "provider_second_line_business_practice_location_address": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_city_name": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_state_name": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_postal_code": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_country_code_if_outside_u_s": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_telephone_number": {
+          "type": "text"
+        },
+        "provider_business_practice_location_address_fax_number": {
+          "type": "text"
+        },
+        "provider_enumeration_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        },
+        "last_update_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        },
+        "npi_deactivation_reason_code": {
+          "type": "text"
+        },
+        "npi_deactivation_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        },
+        "npi_reactivation_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        },
+        "provider_sex_code": {
+          "type": "text"
+        },
+        "authorized_official_last_name": {
+          "type": "text"
+        },
+        "authorized_official_first_name": {
+          "type": "text"
+        },
+        "authorized_official_middle_name": {
+          "type": "text"
+        },
+        "authorized_official_title_or_position": {
+          "type": "text"
+        },
+        "authorized_official_telephone_number": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_1": {
+          "type": "text"
+        },
+        "provider_license_number_1": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_1": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_1": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_2": {
+          "type": "text"
+        },
+        "provider_license_number_2": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_2": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_2": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_3": {
+          "type": "text"
+        },
+        "provider_license_number_3": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_3": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_3": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_4": {
+          "type": "text"
+        },
+        "provider_license_number_4": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_4": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_4": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_5": {
+          "type": "text"
+        },
+        "provider_license_number_5": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_5": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_5": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_6": {
+          "type": "text"
+        },
+        "provider_license_number_6": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_6": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_6": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_7": {
+          "type": "text"
+        },
+        "provider_license_number_7": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_7": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_7": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_8": {
+          "type": "text"
+        },
+        "provider_license_number_8": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_8": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_8": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_9": {
+          "type": "text"
+        },
+        "provider_license_number_9": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_9": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_9": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_10": {
+          "type": "text"
+        },
+        "provider_license_number_10": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_10": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_10": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_11": {
+          "type": "text"
+        },
+        "provider_license_number_11": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_11": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_11": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_12": {
+          "type": "text"
+        },
+        "provider_license_number_12": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_12": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_12": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_13": {
+          "type": "text"
+        },
+        "provider_license_number_13": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_13": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_13": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_14": {
+          "type": "text"
+        },
+        "provider_license_number_14": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_14": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_14": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_code_15": {
+          "type": "text"
+        },
+        "provider_license_number_15": {
+          "type": "text"
+        },
+        "provider_license_number_state_code_15": {
+          "type": "text"
+        },
+        "healthcare_provider_primary_taxonomy_switch_15": {
+          "type": "text"
+        },
+        "other_provider_identifier_1": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_1": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_1": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_1": {
+          "type": "text"
+        },
+        "other_provider_identifier_2": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_2": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_2": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_2": {
+          "type": "text"
+        },
+        "other_provider_identifier_3": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_3": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_3": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_3": {
+          "type": "text"
+        },
+        "other_provider_identifier_4": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_4": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_4": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_4": {
+          "type": "text"
+        },
+        "other_provider_identifier_5": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_5": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_5": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_5": {
+          "type": "text"
+        },
+        "other_provider_identifier_6": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_6": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_6": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_6": {
+          "type": "text"
+        },
+        "other_provider_identifier_7": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_7": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_7": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_7": {
+          "type": "text"
+        },
+        "other_provider_identifier_8": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_8": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_8": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_8": {
+          "type": "text"
+        },
+        "other_provider_identifier_9": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_9": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_9": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_9": {
+          "type": "text"
+        },
+        "other_provider_identifier_10": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_10": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_10": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_10": {
+          "type": "text"
+        },
+        "other_provider_identifier_11": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_11": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_11": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_11": {
+          "type": "text"
+        },
+        "other_provider_identifier_12": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_12": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_12": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_12": {
+          "type": "text"
+        },
+        "other_provider_identifier_13": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_13": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_13": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_13": {
+          "type": "text"
+        },
+        "other_provider_identifier_14": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_14": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_14": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_14": {
+          "type": "text"
+        },
+        "other_provider_identifier_15": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_15": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_15": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_15": {
+          "type": "text"
+        },
+        "other_provider_identifier_16": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_16": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_16": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_16": {
+          "type": "text"
+        },
+        "other_provider_identifier_17": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_17": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_17": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_17": {
+          "type": "text"
+        },
+        "other_provider_identifier_18": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_18": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_18": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_18": {
+          "type": "text"
+        },
+        "other_provider_identifier_19": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_19": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_19": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_19": {
+          "type": "text"
+        },
+        "other_provider_identifier_20": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_20": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_20": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_20": {
+          "type": "text"
+        },
+        "other_provider_identifier_21": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_21": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_21": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_21": {
+          "type": "text"
+        },
+        "other_provider_identifier_22": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_22": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_22": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_22": {
+          "type": "text"
+        },
+        "other_provider_identifier_23": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_23": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_23": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_23": {
+          "type": "text"
+        },
+        "other_provider_identifier_24": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_24": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_24": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_24": {
+          "type": "text"
+        },
+        "other_provider_identifier_25": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_25": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_25": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_25": {
+          "type": "text"
+        },
+        "other_provider_identifier_26": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_26": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_26": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_26": {
+          "type": "text"
+        },
+        "other_provider_identifier_27": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_27": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_27": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_27": {
+          "type": "text"
+        },
+        "other_provider_identifier_28": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_28": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_28": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_28": {
+          "type": "text"
+        },
+        "other_provider_identifier_29": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_29": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_29": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_29": {
+          "type": "text"
+        },
+        "other_provider_identifier_30": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_30": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_30": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_30": {
+          "type": "text"
+        },
+        "other_provider_identifier_31": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_31": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_31": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_31": {
+          "type": "text"
+        },
+        "other_provider_identifier_32": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_32": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_32": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_32": {
+          "type": "text"
+        },
+        "other_provider_identifier_33": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_33": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_33": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_33": {
+          "type": "text"
+        },
+        "other_provider_identifier_34": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_34": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_34": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_34": {
+          "type": "text"
+        },
+        "other_provider_identifier_35": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_35": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_35": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_35": {
+          "type": "text"
+        },
+        "other_provider_identifier_36": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_36": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_36": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_36": {
+          "type": "text"
+        },
+        "other_provider_identifier_37": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_37": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_37": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_37": {
+          "type": "text"
+        },
+        "other_provider_identifier_38": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_38": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_38": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_38": {
+          "type": "text"
+        },
+        "other_provider_identifier_39": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_39": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_39": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_39": {
+          "type": "text"
+        },
+        "other_provider_identifier_40": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_40": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_40": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_40": {
+          "type": "text"
+        },
+        "other_provider_identifier_41": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_41": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_41": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_41": {
+          "type": "text"
+        },
+        "other_provider_identifier_42": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_42": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_42": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_42": {
+          "type": "text"
+        },
+        "other_provider_identifier_43": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_43": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_43": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_43": {
+          "type": "text"
+        },
+        "other_provider_identifier_44": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_44": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_44": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_44": {
+          "type": "text"
+        },
+        "other_provider_identifier_45": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_45": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_45": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_45": {
+          "type": "text"
+        },
+        "other_provider_identifier_46": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_46": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_46": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_46": {
+          "type": "text"
+        },
+        "other_provider_identifier_47": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_47": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_47": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_47": {
+          "type": "text"
+        },
+        "other_provider_identifier_48": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_48": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_48": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_48": {
+          "type": "text"
+        },
+        "other_provider_identifier_49": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_49": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_49": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_49": {
+          "type": "text"
+        },
+        "other_provider_identifier_50": {
+          "type": "text"
+        },
+        "other_provider_identifier_type_code_50": {
+          "type": "text"
+        },
+        "other_provider_identifier_state_50": {
+          "type": "text"
+        },
+        "other_provider_identifier_issuer_50": {
+          "type": "text"
+        },
+        "is_sole_proprietor": {
+          "type": "text"
+        },
+        "is_organization_subpart": {
+          "type": "text"
+        },
+        "parent_organization_lbn": {
+          "type": "text"
+        },
+        "parent_organization_tin": {
+          "type": "text"
+        },
+        "authorized_official_name_prefix_text": {
+          "type": "text"
+        },
+        "authorized_official_name_suffix_text": {
+          "type": "text"
+        },
+        "authorized_official_credential_text": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_1": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_2": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_3": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_4": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_5": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_6": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_7": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_8": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_9": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_10": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_11": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_12": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_13": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_14": {
+          "type": "text"
+        },
+        "healthcare_provider_taxonomy_group_15": {
+          "type": "text"
+        },
+        "certification_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        }
+      },
+      "key": [
+        "npi"
+      ]
+    },
+    "othername": {
+      "source": {
+        "path": "othername_pfile_20050523-20261102.csv",
+        "delimiter": ",",
+        "header": false,
+        "encoding": "utf-8"
+      },
+      "columns": {
+        "npi": {
+          "type": "integer",
+          "required": true
+        },
+        "provider_other_organization_name": {
+          "type": "text"
+        },
+        "provider_other_organization_name_type_code": {
+          "type": "text"
+        },
+        "created_date": {
+          "type": "date",
+          "format": "%m/%d/%Y"
+        }
+      }
+    }
+  },
+  "model": {
+    "npidata": [
+      "rules/010_entity_type_code_allowed.sql",
+      "rules/020_deactivation_after_enumeration.sql",
+      "rules/030_npi_ten_digits.sql"
+    ]
+  },
+  "merge": [
+    {
+      "left": "othername",
+      "right": "npidata",
+      "on": [
+        "npi"
+      ],
+      "expect": "many_to_one",
+      "columns": [
+        "entity_type_code"
+      ],
+      "min_match_rate": 1.0
+    }
+  ],
+  "summarize": [
+    {
+      "table": "npidata",
+      "group_by": [
+        "entity_type_code",
+        "provider_business_practice_location_address_state_name"
+      ],
+      "name": "providers_by_entity_type_and_state"
+    }
+  ]
+}
