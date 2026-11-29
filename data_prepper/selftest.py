@@ -304,6 +304,14 @@ def check_summarize(run, code):
     return problems
 
 
+def report_parses(path):
+    try:
+        json.loads(path.read_text(encoding="utf-8"))
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def main():
     print(f"Python {sys.version.split()[0]}, SQLite {sqlite3.sqlite_version}")
     ok = True
@@ -377,7 +385,9 @@ def main():
             except Exception as e:
                 # Name the part by the stage that was running: the passing dataset has a merge report
                 # only when the merge finished, so an error after that came from summarize.
-                after_merge = folder_ == g1 and any((Path(tmp) / "runs" / "selftest_merge_pass").glob("*/reports/04-merge.json"))
+                # A report counts only if it parses: a half-written file means the merge report itself failed.
+                after_merge = folder_ == g1 and any(
+                    report_parses(p) for p in (Path(tmp) / "runs" / "selftest_merge_pass").glob("*/reports/04-merge.json"))
                 print(f"FAIL {'summarize' if after_merge else 'merge'}: run stopped: {e}")
                 return 1
             problems += check_merge(run, code, expect)

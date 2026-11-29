@@ -211,6 +211,18 @@ class SumsCheckScale(SummarizeCase):
         self.assertIn("FAIL merge: run stopped:", text)
         self.assertNotIn("FAIL summarize", text)
 
+        # the merge report itself fails partway (a value json cannot write): a half-written 04-merge.json is left
+        def unwritable_merge_report(real, *a):
+            body = real(*a)
+            body["joins"][0]["unwritable"] = {1, 2}
+            return body
+
+        with self.subTest(case="partial merge report"):
+            code, text = self._selftest_with_stages({4: unwritable_merge_report})
+            self.assertEqual(code, 1)
+            self.assertIn("FAIL merge: run stopped:", text)
+            self.assertNotIn("FAIL summarize", text)
+
     def test_selftest_reports_a_run_that_ends_before_summarize(self):
         # the merge report looks right but the run exits 1 (one more failed error check), so summarize never runs:
         # there is no 05-summarize.json, and that is reported, not a crash
@@ -229,6 +241,18 @@ class SumsCheckScale(SummarizeCase):
         # a number total whose stored values are all whole integers (a model cast): sum(abs()) would overflow, total(abs()) does not
         text = "id,county,paid" + chr(10) + "".join(f"V{i},a,{v}" + chr(10) for i, v in enumerate([9 * 10 ** 18, -9 * 10 ** 18, 5]))
         self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write("rules/whole.sql", "-- kind: transform" + chr(10) + "-- store the values as whole numbers" + chr(10)
+                   + "select id, county, cast(paid as integer) as paid from visits;" + chr(10))
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 model={"visits": ["rules/whole.sql"]},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
+
+    def test_smallest_integer_in_a_number_column_does_not_overflow_the_check(self):
+        # abs() of the smallest 64-bit integer overflows; the scale reads the value as a float first
+        self.write("visits.csv", "id,county,paid" + chr(10) + "V1,a,-9223372036854775808" + chr(10) + "V2,a,3" + chr(10))
         cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
         self.write("rules/whole.sql", "-- kind: transform" + chr(10) + "-- store the values as whole numbers" + chr(10)
                    + "select id, county, cast(paid as integer) as paid from visits;" + chr(10))

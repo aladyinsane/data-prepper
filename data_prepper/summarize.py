@@ -135,9 +135,9 @@ def run_builtin(con, entry, source, path):
         kind = entry.total_types[c]
         total, any_value = added[c]
         total = None if not any_value else (total if kind == "integer" else math.fsum(total))
-        # The scale is only for number totals (integer totals are compared exactly). total() is always a float and
-        # never raises on overflow; sum() of big whole values stored in a number column would.
-        scale_sql = "NULL" if kind == "integer" else f"total(abs({q(c)}))"
+        # The scale is only for number totals (integer totals are compared exactly). It is read as a float:
+        # total() never raises on overflow, and abs() of the smallest 64-bit integer does, so the cast comes first.
+        scale_sql = "NULL" if kind == "integer" else f"total(abs(CAST({q(c)} AS REAL)))"
         plain, scale = con.execute(f"SELECT sum({q(c)}), {scale_sql} FROM {q(source)}").fetchone()
         ok = close_enough(total, plain, kind, scale)
         grand["sum_" + c] = json_value(total)
