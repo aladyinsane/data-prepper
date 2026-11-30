@@ -1,6 +1,6 @@
 # Working in this repo
 
-The general rules (two files, the loop, asking, merging) are in `C:\dev\_templates\global-claude.md`. This file only has what's specific to this repo.
+The general rules (files, the loop, asking, merging) are in `~/.claude/CLAUDE.md` (its source is `C:\dev\_method\global-claude.md`). This file only has what's specific to this repo.
 
 ## Files
 
