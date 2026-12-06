@@ -36,6 +36,12 @@ class GoodConfig(Case):
         c = load_config(self.folder)
         self.assertEqual(c.tables["visits"].column_names, ["id", "paid", "day"])
 
+    def test_header_skip_accepted(self):
+        cfg = json.loads(json.dumps(GOOD))
+        cfg["tables"]["visits"]["source"]["header"] = "skip"
+        self.write_config(cfg)
+        self.assertEqual(load_config(self.folder).tables["visits"].source.header, "skip")
+
     def test_later_sections_accepted(self):
         cfg = dict(GOOD, model={}, merge=[], summarize=[])
         self.write_config(cfg)
@@ -72,6 +78,13 @@ class BadConfig(Case):
     def test_wrong_type_header(self):
         self.mutate(lambda c: c["tables"]["visits"]["source"].update(header="yes"))
         self.assert_exit2_one_line("tables.visits.source.header")
+
+    def test_header_other_values(self):
+        # only true, false and "skip"; 1 and 0 are not booleans, and the string is case sensitive
+        for value in ("Skip", "SKIP", "skip ", "", None, 1, 0, [], {}):
+            with self.subTest(value=value):
+                self.mutate(lambda c: c["tables"]["visits"]["source"].update(header=value))
+                self.assert_exit2_one_line("tables.visits.source.header")
 
     def test_wrong_type_column_type(self):
         self.mutate(lambda c: c["tables"]["visits"]["columns"]["paid"].update(type="int"))

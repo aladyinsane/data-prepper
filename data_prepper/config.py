@@ -33,7 +33,7 @@ RULE_HEADER_RE = re.compile(r"--\s*(kind|severity)\s*:(.*)", re.IGNORECASE)
 class Source:
     path: str
     delimiter: str
-    header: bool
+    header: bool | str  # True (match names), False (no header) or "skip" (pass over line 1)
     encoding: str
     member: str | None = None
     quoting: bool = True
@@ -364,8 +364,8 @@ def load_config(folder):
         delimiter = sraw["delimiter"]
         if not isinstance(delimiter, str) or len(delimiter) != 1 or delimiter in "\r\n\"":
             fail(f"{swhere}.delimiter", "must be a single character (not a quote or a line break)")
-        if not isinstance(sraw["header"], bool):
-            fail(f"{swhere}.header", "must be true or false")
+        if not isinstance(sraw["header"], bool) and sraw["header"] != "skip":
+            fail(f"{swhere}.header", 'must be true, false or "skip"')
         encoding = check_str(sraw, "encoding", swhere)
         try:
             "".encode(encoding)  # also turns down codecs that are not text encodings, like base64

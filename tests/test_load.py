@@ -438,6 +438,85 @@ class Load(Case):
         self.assertEqual(self.query("select _row, a from raw_t1 order by _row"), [(1, "1"), (2, "2")])
 
 
+class HeaderSkip(Case):
+    """header "skip": line 1 of each file is passed over without reading its names."""
+
+    def load_checks(self):
+        return {c["name"]: c["status"] for c in self.report()["checks"]}
+
+    def assert_loaded(self, read, loaded, bad):
+        t = self.report()["tables"]["t1"]
+        self.assertEqual((t["rows_read"], t["rows_loaded"], t["rows_bad"]), (read, loaded, bad))
+        self.assertEqual(set(self.load_checks().values()), {"pass"}, self.load_checks())
+
+    def test_free_text_header_loads_only_data_rows(self):
+        self.write("in.csv", "Provider Name (Legal),Code #\r\n1,x\r\n2,y\r\n")
+        self.write_config(one_table(src("in.csv", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assert_loaded(2, 2, 0)
+        self.assertEqual(self.query("select _row, a, b from raw_t1 order by _row"), [(2, "1", "x"), (3, "2", "y")])
+
+    def test_header_with_other_field_count_is_not_a_bad_row(self):
+        self.write("in.csv", "only one name\n1,2\n")
+        self.write_config(one_table(src("in.csv", header="skip")))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assert_loaded(1, 1, 0)
+
+    def test_header_matching_the_config_is_skipped_too(self):
+        self.write("in.csv", "a,b\n1,2\n")
+        self.write_config(one_table(src("in.csv", header="skip")))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(self.query("select _row, a from raw_t1"), [(2, "1")])
+
+    def test_quoted_header_spanning_two_lines(self):
+        self.write("in.csv", '"Name\nof provider",Code\n1,2\n')
+        self.write_config(one_table(src("in.csv", header="skip")))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assert_loaded(1, 1, 0)
+        self.assertEqual(self.query("select _row, a from raw_t1"), [(3, "1")])
+
+    def test_several_files_each_skip_line_1(self):
+        self.write("p1.csv", "H 1,H 2\n1,1\n2,2\n")
+        self.write("p2.csv", "Other (header),x\n3,3\n")
+        self.write_config(one_table(src("p*.csv", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assert_loaded(3, 3, 0)
+        self.assertEqual(self.query("select _file, _row, a from raw_t1 order by _file, _row"),
+                         [("p1.csv", 2, "1"), ("p1.csv", 3, "2"), ("p2.csv", 2, "3")])
+
+    def test_zip_member(self):
+        self.write_zip("in.zip", {"m.csv": "Col A,Col B\r\n1,2\r\n3,4\r\n"})
+        self.write_config(one_table(src("in.zip", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assert_loaded(2, 2, 0)
+        self.assertEqual(self.query("select _row, a from raw_t1 order by _row"), [(2, "1"), (3, "3")])
+
+    def test_file_with_only_a_header(self):
+        for text in ("Col A,Col B\n", "Col A,Col B"):
+            with self.subTest(text=text):
+                self.write("in.csv", text)
+                self.write_config(one_table(src("in.csv", header="skip")))
+                code, out, err = self.run_cli()
+                self.assertEqual(code, 0, err)
+                self.assert_loaded(0, 0, 0)
+
+    def test_empty_file(self):
+        self.write("in.csv", "")
+        self.write_config(one_table(src("in.csv", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assert_loaded(0, 0, 0)
+
+    def test_bad_rows_after_the_header_keep_their_line_numbers(self):
+        self.write("in.csv", "Free text\n1,2\n3\n4,5\n")
+        self.write_config(one_table(src("in.csv", header="skip")))
+        self.assertEqual(self.run_cli()[0], 1)
+        self.assertEqual(self.query("select _row from badrows_t1"), [(3,)])
+
+
 class SelfTest(Case):
     def test_selftest_passes(self):
         import contextlib, io
