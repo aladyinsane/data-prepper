@@ -6,19 +6,17 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- Review and merge [PR #23](https://github.com/aladyinsane/data-prepper/pull/23): 014, `"header": "skip"`. Two fresh qa-peers passed it (the second after one fix round). NPPES loads with 0 rejects. After the merge: delete the branch and the worktree `C:\dev\data-prepper-wt\header-skip`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-014: load option to skip a header row without matching its names (worktree `C:\dev\data-prepper-wt\header-skip`).
-1. Done: chunk file `chunks/014-load-header-skip.md` on `feat/header-skip` (`3052a45`, not pushed). Lauren OKd the boxes.
-2. Done (local commit on the branch): build `"header": "skip"` (reads past line 1, no name match) in config, load, README, tests, selftest. `true` and `false` keep working as now. Check: all tests and selftest pass; any other value is exit 2.
-3. Done (exit 0, load 9,891,116 and 866,962, 0 rejects): NPPES config to `"skip"`, then a full NPPES run (about 35 min). Check: load rows 9,891,116 = `wc -l` minus 1; clean rejects 0 on both tables.
-4. Fix round 1 done (`367e840`, local): a skipped header past line 1 is refused, exit 2 (Lauren's option 1). A fresh qa-peer is checking it; then push and PR.
+(none)
 
 ## Ready
 
-- Summarize: a cheaper profile (933 s of about 2,073 s on NPPES, a wide table; from 011). Lauren: yes, a chunk, after the header option (2026-11-29). No chunk file yet.
+- Load: unit tests for the 014 header refusal with `\r`-only line ends, a zip member, and a bad second file among several (all three work by qa-peer probe; from the 014 check). No chunk file yet.
+- Summarize: a cheaper profile (933 s of about 2,073 s on NPPES, a wide table; from 011; 905 s in the 014 run). Lauren: yes, a chunk, after the header option (2026-11-29). No chunk file yet.
 - Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
 - Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
 - Merge stage nits from the 009 check (no chunk file yet): a `note` key inside an `on` object is read as a column name (exit 2; chunk 006 says `note` is ignored anywhere); selftest's merge part skips the type check and multi-column keys, which matter for SQLite 3.45 on the remote desktop; chunk 009 says a type mismatch gives zero matches, but SQLite quietly coerces text `'01'` to integer `1` and matches (check 3 still stops it).
