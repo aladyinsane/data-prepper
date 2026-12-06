@@ -467,14 +467,32 @@ class HeaderSkip(Case):
         self.write("in.csv", "a,b\n1,2\n")
         self.write_config(one_table(src("in.csv", header="skip")))
         self.assertEqual(self.run_cli()[0], 0)
+        self.assert_loaded(1, 1, 0)
         self.assertEqual(self.query("select _row, a from raw_t1"), [(2, "1")])
 
-    def test_quoted_header_spanning_two_lines(self):
-        self.write("in.csv", '"Name\nof provider",Code\n1,2\n')
+    def assert_header_refused(self, text):
+        self.write("in.csv", text)
+        self.write_config(one_table(src("in.csv", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("in.csv runs past line 1", err)
+
+    def test_quoted_header_spanning_two_lines_is_refused(self):
+        self.assert_header_refused('"Name\nof provider",Code\n1,2\n')
+
+    def test_stray_quote_in_header_is_refused_not_silent(self):
+        # the unclosed quote would swallow every row (found by the qa-peer check)
+        for text in ('"H 1,H 2\n1,2\n3,4\n5,6\n', '"H 1,H 2\n1,2\n3,"x"\n5,6\n', '"H 1,H 2\n', '"H 1,H 2\r\n'):
+            with self.subTest(text=text):
+                self.assert_header_refused(text)
+
+    def test_stray_quote_in_header_with_no_line_break_loads_nothing(self):
+        # nothing follows the header, so no rows can be lost
+        self.write("in.csv", '"H 1,H 2')
         self.write_config(one_table(src("in.csv", header="skip")))
         self.assertEqual(self.run_cli()[0], 0)
-        self.assert_loaded(1, 1, 0)
-        self.assertEqual(self.query("select _row, a from raw_t1"), [(3, "1")])
+        self.assert_loaded(0, 0, 0)
 
     def test_several_files_each_skip_line_1(self):
         self.write("p1.csv", "H 1,H 2\n1,1\n2,2\n")
