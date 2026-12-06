@@ -1,4 +1,4 @@
-Tier: Active
+﻿Tier: Active
 
 # Status
 
@@ -11,7 +11,7 @@ Current state only. Git history records what happened.
 ## In progress
 
 014: load option to skip a header row without matching its names (worktree `C:\dev\data-prepper-wt\header-skip`).
-1. Chunk file `chunks/014-load-header-skip.md`. Check: its Done when boxes read right to you.
+1. Done: chunk file `chunks/014-load-header-skip.md` on `feat/header-skip` (`3052a45`, not pushed). Waiting on Lauren: OK on its Done when boxes.
 2. Build `"header": "skip"` (reads past line 1, no name match) in config, load, README, tests, selftest. `true` and `false` keep working as now. Check: all tests and selftest pass; any other value is exit 2.
 3. NPPES config to `"skip"`, then a full NPPES run (about 35 min). Check: load rows 9,891,116 = `wc -l` minus 1; clean rejects 0 on both tables.
 4. Fresh qa-peer, then PR. Check: PR link; the merge is yours.
