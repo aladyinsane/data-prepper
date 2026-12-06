@@ -6,7 +6,7 @@
       "source": {
         "path": "npidata_pfile_20050523-20261102.csv",
         "delimiter": ",",
-        "header": false,
+        "header": "skip",
         "encoding": "utf-8"
       },
       "columns": {
@@ -1015,7 +1015,7 @@
       "source": {
         "path": "othername_pfile_20050523-20261102.csv",
         "delimiter": ",",
-        "header": false,
+        "header": "skip",
         "encoding": "utf-8"
       },
       "columns": {
