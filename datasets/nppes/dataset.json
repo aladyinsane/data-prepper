@@ -1,12 +1,12 @@
 {
   "dataset": "nppes",
-  "note": "CMS NPPES monthly full replacement file, V2 layout (November 2026). Column names are the layout's names in snake case, in file order, taken from NPPES_Data_Dissemination_Readme_v.2.pdf and the file header files. Types follow the layout: NUMBER is integer, DATE is MM/DD/YYYY, everything else VARCHAR is text. Only the layout's NUMBER columns are integer; the EIN and the phone, postal and license fields are text. The data files have a header row, but its names have spaces and brackets, which the config does not allow as column names, so source.header is false and the header row is loaded as one data row; the clean stage rejects it because 'NPI' is not an integer. The summarize section counts providers by entity type and practice location state.",
+  "note": "CMS NPPES monthly full replacement file, V2 layout (November 2026). Column names are the layout's names in snake case, in file order, taken from NPPES_Data_Dissemination_Readme_v.2.pdf and the file header files. Types follow the layout: NUMBER is integer, DATE is MM/DD/YYYY, everything else VARCHAR is text. Only the layout's NUMBER columns are integer; the EIN and the phone, postal and license fields are text. The data files have a header row, but its names have spaces and brackets, which the config does not allow as column names, so source.header is \"skip\": line 1 is passed over without matching its names. The summarize section counts providers by entity type and practice location state.",
   "tables": {
     "npidata": {
       "source": {
         "path": "npidata_pfile_20050523-20261102.csv",
         "delimiter": ",",
-        "header": false,
+        "header": "skip",
         "encoding": "utf-8"
       },
       "columns": {
@@ -1015,7 +1015,7 @@
       "source": {
         "path": "othername_pfile_20050523-20261102.csv",
         "delimiter": ",",
-        "header": false,
+        "header": "skip",
         "encoding": "utf-8"
       },
       "columns": {

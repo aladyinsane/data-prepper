@@ -96,9 +96,20 @@ def _load_one(con, table, path, member, stats):
         prev = 0  # last line number used by the previous record
         rows = 0  # records from this file, header and blank lines at the end left out
         blank_start, blank_n = 0, 0  # a run of blank lines not yet followed by a row
-        if table.source.header:
+        head_lines = 0  # lines the header used, left out of the line count
+        if table.source.header == "skip":  # pass over line 1 without reading its names
+            head = next(reader, None)
+            # A header past line 1 means a quote swallowed line breaks, and the rows with them.
+            if reader.line_num > 1 or any("\n" in v or "\r" in v for v in head or []):
+                raise ConfigError(
+                    f"table {table.name}: header of {label} runs past line 1 (an unclosed quote?); "
+                    f'with "header": "skip" the header must be one line'
+                )
+            prev = head_lines = reader.line_num
+        elif table.source.header:
             head = next(reader, None)
             prev = reader.line_num
+            head_lines = 1
             if head != cols:
                 raise ConfigError(
                     f"table {table.name}: header of {label} does not match the config: "
@@ -141,7 +152,7 @@ def _load_one(con, table, path, member, stats):
             con.executemany(bad_sql, bad)
         con.commit()
         # Lines in the file against records read. They differ when a quote swallowed line breaks.
-        lines = reader.line_num - blank_n - (1 if table.source.header else 0)
+        lines = reader.line_num - blank_n - head_lines
         diff = abs(lines - rows)
         # A stray quote on the last line swallows only the final line break, so the counts agree.
         if not diff and rec and any(v.endswith(("\n", "\r")) for v in rec):

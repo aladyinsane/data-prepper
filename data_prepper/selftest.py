@@ -33,7 +33,8 @@ def make_dataset(folder):
         "dataset": "selftest",
         "tables": {
             "clinics": {
-                "source": {"path": "input/clinics.csv", "delimiter": ",", "header": True, "encoding": "utf-8"},
+                # "skip": the header's names cannot match the config, so line 1 is passed over
+                "source": {"path": "input/clinics.csv", "delimiter": ",", "header": "skip", "encoding": "utf-8"},
                 "columns": {"clinic_id": {"type": "text"}, "county": {"type": "text"}},
                 "key": ["clinic_id"],
             },
@@ -47,7 +48,7 @@ def make_dataset(folder):
     }
     (folder / "dataset.json").write_text(json.dumps(config), encoding="utf-8")
     with open(folder / "input" / "clinics.csv", "w", encoding="utf-8", newline="") as f:
-        f.write("clinic_id,county\r\n")
+        f.write("Clinic ID,County (Name)\r\n")
         for i in range(1, CLINICS + 1):
             f.write(f"C{i:02d},County {i % 4}\r\n")
     lines = []
@@ -85,6 +86,7 @@ def check_load(run, code, known, folder):
         n_raw = con.execute('select count(*) from "raw_visits"').fetchone()[0]
         n_bad = con.execute('select count(*) from "badrows_visits"').fetchone()[0]
         first = con.execute('select _row, visit_id from "raw_visits" order by _row limit 1').fetchone()
+        first_clinic = con.execute('select _row, clinic_id from "raw_clinics" order by _row limit 1').fetchone()
         bad_rows = [r[0] for r in con.execute('select _row from "badrows_visits" order by _row')]
     finally:
         con.close()
@@ -92,6 +94,11 @@ def check_load(run, code, known, folder):
         problems.append(f"visits: table counts {(n_raw, n_bad)}")
     if first != (1, " V1"):
         problems.append(f"visits: first row {first!r}, expected (1, ' V1') with the space kept")
+    if first_clinic != (2, "C01"):
+        problems.append(f"clinics: first row {first_clinic!r}, expected (2, 'C01') with the header skipped")
+    failed = [c["name"] for c in report["checks"] if c["name"].startswith("clinics:") and c["status"] != "pass"]
+    if failed:
+        problems.append(f"clinics: load checks failed {failed}")
     if bad_rows != list(BAD_VISITS):
         problems.append(f"visits: bad row line numbers {bad_rows}, expected {list(BAD_VISITS)}")
     # visits has bad rows on purpose, so the run must stop with exit code 1
