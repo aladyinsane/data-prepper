@@ -1,4 +1,4 @@
-﻿Tier: Active
+Tier: Active
 
 # Status
 
