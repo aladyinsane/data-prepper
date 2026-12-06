@@ -1,6 +1,6 @@
 # 014: Load option to skip a header row
 
-- **Status:** Built, waiting on a fresh qa-peer check
+- **Status:** Done (PR open, waiting on the merge)
 - **Who:** agent
 - **Goal:** let a source say `"header": "skip"`, so a file whose header names cannot match the config (spaces, brackets, free text) loads without the header becoming a data row.
 - **Inputs:** `data_prepper/config.py`, `data_prepper/load.py`, `data_prepper/selftest.py`, `tests/test_config.py`, `tests/test_load.py`, `README.md`, `datasets/nppes/dataset.json`, [chunk 011](011-nppes-by-config.md) Handoff (the design gap). Lauren, 2026-12-06: "skip" is the value. NPPES monthly file at `C:\data\nppes\2026-11` (read only).
@@ -29,7 +29,7 @@ Run on: Python 3.14.6, SQLite 3.50.4, Windows 11, laptop. Not run on Python 3.13
 1. Values: `tests/test_config.py` `test_header_skip_accepted` (`"skip"` is read) and `test_header_other_values` (`"Skip"`, `"SKIP"`, `"skip "`, `""`, null, 1, 0, `[]`, `{}` each give one line naming `tables.visits.source.header`, exit 2). `true`/`false` are covered by the existing tests.
 2. Skip and line numbers: `tests/test_load.py` `HeaderSkip`: free-text header (first data row is `_row` 2), several files by pattern (each file starts at 2), zip member, a header that runs past line 1 (refused since fix round 1), a header with a different field count (skipped, not a bad row), a bad row after the header keeps its line number.
 3. Header only (with and without a final line break) and empty file: 0 rows read, loaded and bad, exit 0, all load checks pass (`test_file_with_only_a_header`, `test_empty_file`).
-4. Line-count check: every `HeaderSkip` test that loads asserts all load checks pass (`test_header_matching_the_config_is_skipped_too` got the assert in fix round 1). `load.py` subtracts the header's line, which is always 1 since fix round 1.
+4. Line-count check: every `HeaderSkip` test that loads asserts all load checks pass (`test_header_matching_the_config_is_skipped_too` got the assert in fix round 1). `load.py` subtracts the header's line: 1 since fix round 1, or 0 for an empty file.
 5. `true` and `false` unchanged: `git diff main -- tests` is additions only. 209 tests on `main`, 222 on the branch, all pass. Under `true` the line count still subtracts exactly 1.
 6. Fails on old code: the new tests copied next to `main`'s `data_prepper/` and run there. 10 `HeaderSkip` tests fail and `test_header_skip_accepted` errors; `test_header_other_values` passes on both (those values were already refused).
 7. Selftest: the clinics table now has the header `Clinic ID,County (Name)` and `"header": "skip"`. Selftest checks its first row is `(2, 'C01')` and its load checks pass. `python -m data_prepper selftest` prints PASS for all five parts.
@@ -55,5 +55,6 @@ Run on: Python 3.14.6, SQLite 3.50.4, Windows 11, laptop. Not run on Python 3.13
 **Outputs kept:** `%TEMP%\data-prepper-nppes\runs\nppes\20261206T070409Z` (about 17.5 GiB, **temporary**). Delete after the check.
 
 **Where to pick up**
-1. A fresh qa-peer checks fix round 1.
-2. Push, PR, then Lauren merges.
+1. Done: a fresh qa-peer checked fix round 1 on `367e840` and passed it, no blockers. It tried 32 cases through the CLI and found none that loses rows silently. It confirmed line 1 of both NPPES files is one line, so the run was not repeated. Nits left: no unit test for the refusal with `\r`-only line ends, a zip member, or a bad second file among several (all three work by probe); the refusal names the file by `path.name` only, the existing convention.
+2. Lauren merges the PR.
+3. Delete `%TEMP%\data-prepper-nppes` (done 2026-12-06).
