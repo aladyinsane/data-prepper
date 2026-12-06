@@ -14,7 +14,7 @@ Current state only. Git history records what happened.
 1. Done: chunk file `chunks/014-load-header-skip.md` on `feat/header-skip` (`3052a45`, not pushed). Lauren OKd the boxes.
 2. Done (local commit on the branch): build `"header": "skip"` (reads past line 1, no name match) in config, load, README, tests, selftest. `true` and `false` keep working as now. Check: all tests and selftest pass; any other value is exit 2.
 3. Done (exit 0, load 9,891,116 and 866,962, 0 rejects): NPPES config to `"skip"`, then a full NPPES run (about 35 min). Check: load rows 9,891,116 = `wc -l` minus 1; clean rejects 0 on both tables.
-4. qa-peer: all 9 boxes pass, one bug. A stray quote in a skipped header swallows rows and the line check still passes (exit 0). Waiting on Lauren: refuse a multi-line header (exit 2) or count the header as 1 line.
+4. Fix round 1 done (`367e840`, local): a skipped header past line 1 is refused, exit 2 (Lauren's option 1). A fresh qa-peer is checking it; then push and PR.
 
 ## Ready
 
