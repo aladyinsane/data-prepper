@@ -10,13 +10,16 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+014: load option to skip a header row without matching its names (worktree `C:\dev\data-prepper-wt\header-skip`).
+1. Chunk file `chunks/014-load-header-skip.md`. Check: its Done when boxes read right to you.
+2. Build `"header": "skip"` (reads past line 1, no name match) in config, load, README, tests, selftest. `true` and `false` keep working as now. Check: all tests and selftest pass; any other value is exit 2.
+3. NPPES config to `"skip"`, then a full NPPES run (about 35 min). Check: load rows 9,891,116 = `wc -l` minus 1; clean rejects 0 on both tables.
+4. Fresh qa-peer, then PR. Check: PR link; the merge is yours.
 
 ## Ready
 
 - Summarize: a cheaper profile (933 s of about 2,073 s on NPPES, a wide table; from 011). Lauren: yes, a chunk, after the header option (2026-11-29). No chunk file yet.
 - Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
-- Load: an option to skip a header row without matching its names, so wide public files with free-text headers load without a reject (from 011; today the header loads as a row and clean rejects it). Lauren: yes, a chunk, first of the 011 follow-ups (2026-11-29). No chunk file yet.
 - Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
 - Merge stage nits from the 009 check (no chunk file yet): a `note` key inside an `on` object is read as a column name (exit 2; chunk 006 says `note` is ignored anywhere); selftest's merge part skips the type check and multi-column keys, which matter for SQLite 3.45 on the remote desktop; chunk 009 says a type mismatch gives zero matches, but SQLite quietly coerces text `'01'` to integer `1` and matches (check 3 still stops it).
 - Model stage: write a partial `03-model.json` before exiting 2 when a SQL error stops a rule (from 008; Lauren said defaults are fine, 2026-11-22). Same kind of gap as the 006 "`work.db` with no report" item below, so do them together. No chunk file yet. Details in the [008 Handoff](chunks/008-model-stage.md).
