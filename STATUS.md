@@ -6,8 +6,6 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- Step 4 download OK: `NPPES_Data_Dissemination_November_2026_V2.zip` from `https://download.cms.gov/nppes/`, 1,130,479,129 bytes (HEAD, 2026-12-07; same size as the zip in `C:\data\nppes\2026-11`, so the 024 question's November case applies). Disk: the zip in `C:\data\nppes\2026-12\` plus about 21 GB of `work.db`; 239 GB free.
-- Step 5 download OK: `HOSP10FY2023.ZIP` from `https://downloads.cms.gov/FILES/HCRIS/`, 136,799,140 bytes (HEAD, 2026-12-07). CMS changed it on 5 Oct 2026 (daita's copy is 136,624,353 bytes), so SHA-256 and rows will differ from daita's; the Handoff will say how. Disk: the zip plus about 8 GB of `work.db`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
@@ -16,7 +14,7 @@ Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one 
 1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
 2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
 3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Done: [PR #35](https://github.com/aladyinsane/data-prepper/pull/35) merged 2026-12-07 (qa-peer passed; merged by Claude with Lauren's overnight OK). The run on `C:\data\nppes\2026-11` loaded 9,891,116 and 866,962 rows in 1,184 s.
-4. [024](chunks/024-nppes-from-link.md) NPPES from its link. Asks you first (file, link, size). Check: the Handoff's rows, SHA-256 and run time.
+4. [024](chunks/024-nppes-from-link.md) NPPES from its link (building, worktree `nppes-link`; Lauren OK'd both downloads 2026-12-07). Check: the Handoff's rows, SHA-256 and run time.
 5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link. Asks you first. Check: SHA-256 against daita's record and rows against a daita-copy run. Daita-copy baseline done 2026-12-07, exit 0: rpt 6,109, nmrc 19,574,053, alpha 3,778,351 rows; 336 s; reports in `%LOCALAPPDATA%\Temp\data-prepper-025\daita-runs\hcris\20261207T085127Z`.
 
 ## Ready
