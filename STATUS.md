@@ -10,18 +10,16 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+- Lauren, 2026-12-06: do these five in order, one chunk and one PR each, a fresh qa-peer before each merge.
+- Step 1 of 5, [016](chunks/016-quote-names.md): `q()` escapes `"` in every stage. Check: a model-rule column named `it"s` runs through summarize with exit 0.
+- Step 2 of 5, 017: summarize sums cannot overflow partway. Check: a test with [9e18, 9e18, -9e18] gives the right total or a clear refusal, not a crash.
+- Step 3 of 5, 018: load tests for the 014 header refusal: `\r`-only line ends, a zip member, a bad second file. Check: three new tests pass.
+- Step 4 of 5, 019: model stage. A partial `03-model.json` when a SQL error stops a rule (with the 006 "`work.db` with no report" gap), rule 020 and empty dates, refuse rule files outside the dataset folder. Check: a test for each.
+- Step 5 of 5, 020: merge nits from 009. `note` inside `on` is ignored, selftest's merge part covers the type check and multi-column keys, chunk 009 text on type mismatch corrected. Check: tests and selftest pass.
 
 ## Ready
 
-- Summarize: `q()` does not escape a `"` in a column name, so a model-rule column like `it"s` fails summarize with exit 2 (pre-existing; from the 015 check). No chunk file yet.
-- Load: unit tests for the 014 header refusal with `\r`-only line ends, a zip member, and a bad second file among several (all three work by qa-peer probe; from the 014 check). No chunk file yet.
-- Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
-- Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
-- Merge stage nits from the 009 check (no chunk file yet): a `note` key inside an `on` object is read as a column name (exit 2; chunk 006 says `note` is ignored anywhere); selftest's merge part skips the type check and multi-column keys, which matter for SQLite 3.45 on the remote desktop; chunk 009 says a type mismatch gives zero matches, but SQLite quietly coerces text `'01'` to integer `1` and matches (check 3 still stops it).
-- Model stage: write a partial `03-model.json` before exiting 2 when a SQL error stops a rule (from 008; Lauren said defaults are fine, 2026-11-22). Same kind of gap as the 006 "`work.db` with no report" item below, so do them together. No chunk file yet. Details in the [008 Handoff](chunks/008-model-stage.md).
-- Model stage: rule 020 (`020_fy_dates_in_order.sql`) also flags an empty begin or end date (from 008). No chunk file yet.
-- Model stage: refuse rule files outside the dataset folder, meaning absolute paths and `..` (from 008). No chunk file yet.
+- Brief (Opus), being written in another session (2026-12-06): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 - Load gaps left from 006 (a later chunk; no chunk file yet). Lauren said on 2026-11-20 these can wait: a stray quote on the last line of a file with no final line break still passes; the parse-error line can be far below the quote that caused it; an exit 2 after the run folder is made leaves a `work.db` with no report; "at byte N" in the bad-encoding message is not a file offset; an empty file with a header reports "file has None"; `csv.field_size_limit` is set at import for the whole process; a UTF-8 BOM in a file declared as another encoding is stored in the first value. Details in the [006 Handoff](chunks/006-skeleton-and-load.md).
 
