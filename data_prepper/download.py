@@ -79,6 +79,7 @@ def _head(url):
         with OPENER.open(urllib.request.Request(url, method="HEAD"), timeout=TIMEOUT) as r:
             return r.url, _content_length(r.headers, url), r.headers.get("Last-Modified")
     except urllib.error.HTTPError as e:
+        e.close()  # the error is also an open response
         raise DownloadError(f"download: {url} answered HTTP {e.code} {e.reason}") from None
     except (OSError, http.client.HTTPException, ValueError) as e:
         raise DownloadError(f"download: cannot reach {url}: {type(e).__name__}: {e}") from None
@@ -161,6 +162,7 @@ def fetch(url, folder):
                     h.update(block)
                     f.write(block)
     except urllib.error.HTTPError as e:
+        e.close()  # the error is also an open response
         raise DownloadError(f"download: {url} answered HTTP {e.code} {e.reason}") from None
     except (OSError, http.client.HTTPException) as e:
         raise DownloadError(f"download: {name} stopped after {got:,} of {size:,} bytes: {type(e).__name__}: {e}") from None

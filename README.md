@@ -12,6 +12,7 @@ All five stages exist: load, clean, model, merge, and summarize. `run` does all 
 
 ```
 python -m data_prepper run <dataset folder> [--data-root <folder>] [--runs <folder>]
+python -m data_prepper run <dataset folder> --url <link> [--month yyyy-mm] [--data-home <folder>] [--runs <folder>]
 python -m data_prepper selftest
 python -m unittest discover tests
 python tests/large_file_check.py
@@ -33,7 +34,8 @@ python tests/large_file_check.py
   - The report has, per table: rows in, rows out, rows rejected, rejects by single problem, nulls per column (in `clean_<table>`), duplicate keys, up to 20 duplicate key values, exact duplicate rows, and seconds. Duplicate keys are counted on `clean_<table>` as the number of key values on more than one row. Exact duplicate rows are the extra copies (three identical rows count as 2), compared on the typed, trimmed values. A table with no `key` skips the key check.
   - Checks: rows in = rows out + rows rejected (error), no duplicate keys (error), no exact duplicate rows (warn), no rejected rows (warn). Rejects alone do not stop the run.
   - If load fails an error check, the run stops there and clean does not run.
-- `selftest` builds small made-up datasets in a temp folder and checks all five stages against known answers. It needs no data files.
+- `--url` downloads one public file (see Download below) to `<data home>\<dataset>\<yyyy-mm>\`, then runs all five stages with that folder as the data root. `<dataset>` is the config's `dataset` value. `--month` is the folder name; the default is this month on the local clock. `--data-home` defaults to `C:\data`. The config is read before anything is downloaded. `--month` or `--data-home` without `--url`, `--url` with `--data-root`, or a month that is not `yyyy-mm` exits 2. A download that stops exits 2 before a run folder is made. Running the same command again reuses the file, with no download.
+- `selftest` builds small made-up datasets in a temp folder and checks all five stages against known answers, and `run --url` against a test server on 127.0.0.1. It needs no data files and no internet.
 - The model stage runs the rule files named in the config's `model` section and writes `reports/03-model.json`. See "Writing rules" below.
 - `tests/large_file_check.py` is not part of the normal test run. It makes 200 MB and 1 GB made-up files, so it needs Windows, a few minutes, and about 1.5 GB of temp disk.
 
@@ -49,7 +51,7 @@ Python 3.13 and SQLite 3.45.3 (the remote desktop) were not available here, so n
 
 ## Download
 
-`data_prepper/download.py` fetches one public file from an `http` or `https` link into a folder, unchanged. The command line does not use it yet (chunk 022 adds `run --url`).
+`data_prepper/download.py` fetches one public file from an `http` or `https` link into a folder, unchanged. `run --url` uses it.
 
 - The file name is the last part of the URL's path after redirects; a query string is not used (`/get?file=x.zip` saves as `get`). Names Windows does not allow, including device names such as `CON` or `nul.zip`, stop. The server must send `Content-Length`, and the folder's drive must have at least that much free, or it stops before writing anything.
 - The file is written to `<name>.part` and renamed to `<name>` only when every byte has arrived. A failed or cut-off download leaves at most the `.part` file, which nothing reads. The next try replaces it.

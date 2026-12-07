@@ -1,12 +1,13 @@
 """The run folder, the stage report writer, and the stage loop."""
 
 import json
+import re
 import sqlite3
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import clean, load, merge, model, summarize
+from . import clean, download, load, merge, model, summarize
 from .config import ConfigError, load_config
 
 # (report number, stage name, function). Later chunks add their stage here.
@@ -97,6 +98,33 @@ def write_error_report(run, con, number, stage, started, e):
     except (OSError, sqlite3.Error):
         return  # the stage's own error is the one to show
     print(f"{stage}: report with the error written to {run.reports_dir / f'{number:02d}-{stage}.json'}")
+
+
+MONTH_RE = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+DATA_HOME = "C:\\data"
+
+
+def this_month():
+    """The download month on the local clock, yyyy-mm."""
+    return datetime.now().strftime("%Y-%m")
+
+
+def execute_url(dataset_folder, url, month=None, data_home=DATA_HOME, runs_root="runs"):
+    """Download url to <data home>/<dataset>/<yyyy-mm>/, then run every stage from there.
+
+    The config is read first, so a bad config stops before any request.
+    A failed download stops before the run folder is made.
+    """
+    config = load_config(dataset_folder)
+    if month is None:
+        month = this_month()
+    if not MONTH_RE.match(month):
+        raise ConfigError(f"--month {month!r}: expected yyyy-mm, for example 2026-11")
+    folder = Path(data_home) / config.dataset / month
+    path, rec, downloaded = download.fetch(url, folder)
+    how = "downloaded" if downloaded else "already there, reused"
+    print(f"download: {path} ({rec['bytes']:,} bytes, {how})")
+    return execute(dataset_folder, folder, runs_root)
 
 
 def execute(dataset_folder, data_root=None, runs_root="runs"):
