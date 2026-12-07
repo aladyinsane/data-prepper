@@ -54,6 +54,6 @@ Built on branch `feat/run-url`, code on `4510cf0`. 9 of 9 boxes met. Run on Pyth
 - `--data-home` without `--url` is an error too, like `--month`, so a flag that would do nothing never passes silently.
 - The download line printed before the stages: `download: <path> (<bytes> bytes, downloaded)` or `(..., already there, reused)`.
 
-**Not checked:** a real CMS link (024, 025). Load itself still matches `*.part` if a config's `path` pattern is wide enough; `--url` never runs on a folder holding one (fix round 1), so this only matters for a hand `--data-root` run. A machine proxy setting with no bypass for 127.0.0.1 would send selftest-free CLI requests to a local server through it; tests and selftest use an opener with no proxy. Load is out of scope here.
+**Not checked:** a real CMS link (024, 025). Load itself still matches `*.part` if a config's `path` pattern is wide enough; `--url` never runs on a folder holding one (fix round 1), so this only matters for a hand `--data-root` run. A machine proxy setting with no bypass for 127.0.0.1 would send the real command line's requests to 127.0.0.1 through it; tests and selftest use an opener with no proxy. Load is out of scope here.
 
 **Where to pick up:** a fresh qa-peer checks this branch, then Lauren merges. Then step 3, chunk 023.
