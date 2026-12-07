@@ -20,6 +20,7 @@ Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one 
 
 ## Ready
 
+- Config: a `dataset` name that Windows reserves (`CON`, `NUL`, `COM1`) is accepted and makes folders with that name. Refuse it in `config.py` (found by the 022 qa-peer; predates 022). No chunk file yet.
 - Load: in the `"header": "skip"` check, `reader.line_num > 1` may never change the result (the `any(...)` part catches every case the 018 qa-peer tried, with `,` and default quoting). Remove it or find a case for a test. No chunk file yet.
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 - Load gaps left from 006 (a later chunk; no chunk file yet). Lauren said on 2026-11-20 these can wait: a stray quote on the last line of a file with no final line break still passes; the parse-error line can be far below the quote that caused it; "at byte N" in the bad-encoding message is not a file offset; an empty file with a header reports "file has None"; `csv.field_size_limit` is set at import for the whole process; a UTF-8 BOM in a file declared as another encoding is stored in the first value. Details in the [006 Handoff](chunks/006-skeleton-and-load.md).
