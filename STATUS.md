@@ -12,10 +12,10 @@ Current state only. Git history records what happened.
 
 - Lauren, 2026-12-06: do these five in order, one chunk and one PR each, a fresh qa-peer before each merge.
 - Step 1 of 5, [016](chunks/016-quote-names.md): `q()` escapes `"` in every stage. [PR #25](https://github.com/aladyinsane/data-prepper/pull/25) open; a fresh qa-peer passed it, ready for Lauren to merge. Check: a model-rule column named `it"s` runs through summarize with exit 0.
-- Step 2 of 5, [017](chunks/017-summarize-sum-overflow.md): summarize sums cannot overflow partway (integer totals too). [PR #27](https://github.com/aladyinsane/data-prepper/pull/27) open; qa-peer passed with fixes twice (text values in the fallback, then odd text read as SQLite does), both fixed; a fresh qa-peer checking the last fix.
+- Step 2 of 5, [017](chunks/017-summarize-sum-overflow.md): summarize sums cannot overflow partway (integer totals too). [PR #27](https://github.com/aladyinsane/data-prepper/pull/27) open; three qa-peer rounds, each fix done (the overflow fallback now reads values as SQLite's sum() does); a fresh qa-peer checking the last fix.
 - Step 3 of 5, [018](chunks/018-load-header-tests.md): tests for the header refusal. [PR #28](https://github.com/aladyinsane/data-prepper/pull/28) open; qa-peer passed after one fix (a subtest), recheck passed. Ready for Lauren to merge.
 - Step 4 of 5, [019](chunks/019-model-stage-gaps.md): report on exit 2, rule 020 empty dates, rule paths inside the folder. [PR #29](https://github.com/aladyinsane/data-prepper/pull/29) open; qa-peer passed with one README fix, done. Ready for Lauren to merge.
-- Step 5 of 5, [020](chunks/020-merge-nits.md): merge nits. [PR #30](https://github.com/aladyinsane/data-prepper/pull/30) open, a fresh qa-peer checking.
+- Step 5 of 5, [020](chunks/020-merge-nits.md): merge nits. [PR #30](https://github.com/aladyinsane/data-prepper/pull/30) open; qa-peer found one blocker (a real `note` column dropped from a join key), fixed; a fresh qa-peer checking the fix.
 
 ## Ready
 
