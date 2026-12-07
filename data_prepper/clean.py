@@ -86,7 +86,7 @@ def register_functions(con):
 
 
 def q(name):
-    return '"' + name + '"'
+    return '"' + name.replace('"', '""') + '"'
 
 
 def lit(text):

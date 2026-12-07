@@ -26,7 +26,7 @@ SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "cou
 
 
 def q(name):
-    return '"' + name + '"'
+    return '"' + name.replace('"', '""') + '"'
 
 
 def table_exists(con, name):

@@ -26,7 +26,7 @@ SAMPLE = 20  # failing rows shown in the report for each check
 
 
 def q(name):
-    return '"' + name + '"'
+    return '"' + name.replace('"', '""') + '"'
 
 
 def count_rows(con, table):
