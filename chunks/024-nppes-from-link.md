@@ -38,10 +38,10 @@ Command, run twice from the worktree on `main` at `c06901a`, through a small tim
 3. HEAD `Content-Length` 1,130,479,129; `download.json` bytes 1,130,479,129; file size on disk the same. SHA-256 `c5a34fba...0c18713` in `download.json`, from `Get-FileHash -Algorithm SHA256` on the download, and from `Get-FileHash` on the hand-placed zip in `C:\data\nppes\2026-11`: all three equal.
 4. Second run printed `already there, reused` after 1.1 s. The zip's and `download.json`'s modified times did not change. Both load reports give the same SHA-256 for both tables.
 5. Numbers:
-   - Zip 1,130,479,129 bytes. Download, with the HEAD and config read: 64.9 s (about 17 MB/s).
+   - Zip 1,130,479,129 bytes. Download, with Python start-up, the HEAD and the config read: 64.9 s (about 17 MB/s).
    - Seconds per stage, first run, from report start and finish: load 298, clean 694, model 69, merge 28, summarize 102. Second run (no download): load 298, clean 709, model 69, merge 29, summarize 105.
    - Whole run: 1,256 s (about 21 min) with the download, 1,211 s without. 011 took about 35 min from the unzipped file with the full profile; 014 1,975 s; 015 (basic profile, unzipped) 1,167 s; 023 (basic profile, zip) 1,184 s.
    - `work.db` 20,899,926,016 bytes (19.5 GiB), about 1.8x the 11.8 GB source that 011 measured against (011 said 1.6x; later chunks added tables and rules).
-   - Free disk on C: at the lowest point during the first run 225,208,639,488 bytes. The second run went down to 201,361,203,200 because the first run's 19.5 GiB stayed in place.
+   - Free disk on C: at the lowest point during the first run 225,208,639,488 bytes. The second run went down to 201,361,203,200, mostly because the first run's 19.5 GiB stayed in place.
 6. A list of every file under `C:\data` with size and modified time, before and after: 11 files before, none changed; 2 new, the zip and `download.json` in `C:\data\nppes\2026-12`.
 7. `git diff --stat main -- data_prepper/` is empty. Only this chunk file changed.
