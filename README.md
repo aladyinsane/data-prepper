@@ -47,6 +47,16 @@ With all five stages that took about 5.5 minutes and made a 7.4 GiB `work.db` (e
 
 Python 3.13 and SQLite 3.45.3 (the remote desktop) were not available here, so neither was tested. The unit tests and selftest also pass on Python 3.12.15, so nothing newer than 3.12 is in use.
 
+## Download
+
+`data_prepper/download.py` fetches one public file from an `http` or `https` link into a folder, unchanged. The command line does not use it yet (chunk 022 adds `run --url`).
+
+- The file name is the last part of the URL after redirects. The server must send `Content-Length`, and the folder's drive must have at least that much free, or it stops before writing anything.
+- The file is written to `<name>.part` and renamed to `<name>` only when every byte has arrived. A failed or cut-off download leaves at most the `.part` file, which nothing reads. The next try replaces it.
+- `download.json` next to the file records the link, the final URL, the UTC time, the bytes, the SHA-256 and the server's `Last-Modified`.
+- One download per folder. If the file is already there, it is reused, with no download, only when `download.json` names the same link, the file still has the recorded SHA-256, and the server still gives the same size and `Last-Modified`. Anything else stops, including a file with no `download.json`. Nothing is overwritten, renamed or deleted.
+- Every stop is one line, exit 2.
+
 ## Merge
 
 The merge stage joins other tables onto a main table and writes `reports/04-merge.json`. The config's `merge` section is a list, run in the order listed:
