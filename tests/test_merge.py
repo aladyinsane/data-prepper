@@ -232,6 +232,19 @@ class ConfigErrors(MergeCase):
     def test_unknown_right_column(self):
         self.assert_config_error([join(on={"clinic": "nope"})], "'nope' is not a column of 'clinics'")
 
+    def test_note_in_an_on_object_is_ignored(self):
+        # chunk 006: a "note" string is ignored anywhere; it used to be read as a column name
+        self.make([join(on={"note": "why this key", "clinic": "clinic"}, columns=["county"])])
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.merge_report()["joins"][0]["on"], ["clinic"])  # same name both sides
+
+    def test_on_object_with_only_a_note(self):
+        self.assert_config_error([join(on={"note": "no key yet"})], "merge[0].on")
+
+    def test_on_object_with_a_value_that_is_not_a_name(self):
+        self.assert_config_error([join(on={"clinic": 1})], "merge[0].on")
+
     def test_unknown_brought_column(self):
         self.assert_config_error([join(columns=["nope"])], "'nope' is not a column of 'clinics'")
 
