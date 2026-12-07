@@ -208,6 +208,83 @@ class SumsCheckScale(SummarizeCase):
             self.ok()
             self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
 
+    def _overflow_case(self, kind, values, cast=False):
+        # values are (county, value); the run must finish and both checks pass.
+        # cast=True stores the values as whole numbers; a string is the type to cast to.
+        text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(values))
+        self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": kind}}
+        extra = {}
+        if cast:
+            to = cast if isinstance(cast, str) else "integer"
+            self.write("rules/whole.sql", f"-- kind: transform\n-- store the values as {to}\n"
+                       f"select id, county, cast(paid as {to}) as paid from visits;\n")
+            extra["model"] = {"visits": ["rules/whole.sql"]}
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}], **extra))
+        self.ok()
+        s = self.report()["summaries"][0]
+        self.assertEqual([c["status"] for c in s["checks"]], ["pass", "pass"])
+        return s["grand_totals"]["sum_paid"], self.rows("visits_by_county")[1:]
+
+    def test_number_column_of_whole_values_does_not_overflow_partway(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("number", [("a", big), ("a", big), ("a", -big)], cast=True)
+        self.assertEqual(total, 9e18)
+        self.assertEqual(rows, [["a", "3", "9e+18"]])
+
+    def test_integer_column_does_not_overflow_partway(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("a", big), ("a", -big)])
+        self.assertEqual(total, big)
+        self.assertEqual(rows, [["a", "3", str(big)]])
+
+    def test_integer_total_past_int64_is_exact(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("a", big), ("b", 1)])
+        self.assertEqual(total, 2 * big + 1)
+        self.assertEqual(rows, [["a", "2", str(2 * big)], ["b", "1", "1"]])
+
+    def test_integer_groups_fit_but_the_whole_table_overflows_partway(self):
+        # each group sum fits; only the check's sum over the whole table overflows partway
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("b", big), ("c", -big)])
+        self.assertEqual(total, big)
+        self.assertEqual(rows, [["a", "1", str(big)], ["b", "1", str(big)], ["c", "1", str(-big)]])
+
+    def test_integer_values_stored_as_text_add_exactly(self):
+        # sum() reads whole-number text as integers; the fallback must too (found by the 017 qa-peer)
+        v = 9 * 10 ** 18 + 1
+        total, rows = self._overflow_case("integer", [("a", v), ("a", v), ("b", 3), ("b", 1)], cast="text")
+        self.assertEqual(total, 2 * v + 4)
+        self.assertEqual(rows, [["a", "2", str(2 * v)], ["b", "2", "4"]])
+
+    def test_exact_sum_reads_values_as_sum_does(self):
+        # each list is one group; ExactSum must give what SQLite's sum() gives, value and type
+        # (the odd text cases were found by the 017 qa-peer recheck)
+        import sqlite3
+
+        groups = [[" 7 ", "-2", "1.5", "abc", 2], ["abc"], ["abc", 1], ["", " "], [0.5, -0.5, 3], ["\t+4\n", "-1"],
+                  ["\x1c5"], ["5\x1f"], ["12abc", "3 4", "1e", "2.5e1x"], ["inf", "nan", "Infinity", "1_000"],
+                  ["\u0661\u0662", "12\xa0", "\xa012"], ["0x10", "- 5", "+-1"], [".5", "5."], [b"5"], [b"5", 1], [b"abc"],
+                  [0.1] * 10, [1e100, 1.0, -1e100], [1e16, 1.0, 1.0], [2 ** 53 + 1, 0.5], ["1e999", 1],
+                  ["9" * 5001], ["9" * 401, 0.5], ["9" * 4300, "9" * 4300], ["9" * 4300, 1], [1e308, 1e308], [1e308, 1e308, -1e308]]
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)  # an unclosed connection warns on stderr in a later test
+        con.execute("create table t (g, v)")
+        for i, vals in enumerate(groups):
+            con.executemany("insert into t values (?, ?)", [(i, v) for v in vals])
+        con.create_aggregate("dp_exact_sum", 1, summarize.ExactSum)
+        for i, vals in enumerate(groups):
+            with self.subTest(vals=vals):
+                want, got = con.execute("select sum(v), dp_exact_sum(v) from t where g = ?", (i,)).fetchone()
+                self.assertEqual((got, type(got)), (want, type(want)))
+
+    def test_exact_sum_of_nothing_is_null(self):
+        agg = summarize.ExactSum()
+        agg.step(None)
+        self.assertIsNone(agg.finalize())
+
     def _selftest_with_stages(self, replace):
         import contextlib
         import io
