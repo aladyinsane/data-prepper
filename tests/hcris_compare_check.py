@@ -51,14 +51,14 @@ print("  rpt columns changed (column: reports):", {names[i]: n for i, n in sorte
 status = Counter((ro[k][4], rn[k][4]) for k in changed if ro[k][4] != rn[k][4])
 print("  RPT_STUS_CD old->new:", dict(status))
 
-# nmrc and alpha: rows per report, and a hash of each report's rows.
+# nmrc and alpha: rows per report, and a hash of each report's rows in sorted order (row order does not count).
 for suffix in ("_nmrc.csv", "_alpha.csv"):
     def per(p):
-        cnt, h = Counter(), {}
+        cnt, rows = Counter(), {}
         for r in read(p, suffix):
             cnt[r[0]] += 1
-            h[r[0]] = hashlib.sha256((h.get(r[0], "") + "|".join(r)).encode()).hexdigest()
-        return cnt, h
+            rows.setdefault(r[0], []).append("|".join(r))
+        return cnt, {k: hashlib.sha256("\n".join(sorted(v)).encode()).hexdigest() for k, v in rows.items()}
     co, ho = per(old_zip)
     cn, hn = per(new_zip)
     diff = sorted(k for k in set(co) | set(cn) if ho.get(k) != hn.get(k))
@@ -66,8 +66,8 @@ for suffix in ("_nmrc.csv", "_alpha.csv"):
     print(f"{suffix[1:-4]}: old {sum(co.values()):,}, new {sum(cn.values()):,} rows (+{sum(cn.values()) - sum(co.values()):,}); "
           f"reports with different rows {len(diff)}: only in new {sum(1 for k in diff if k not in co)}, "
           f"only in old {sum(1 for k in diff if k not in cn)}; net rows in those {more:+,}")
-    print("  rows in reports whose rpt row changed:", sum(cn[k] - co[k] for k in diff if k in changed),
-          "; in reports whose rpt row did not change:", sum(cn[k] - co[k] for k in diff if k not in changed))
+    print(f"  rows in added reports {sum(cn[k] for k in added):,}; in removed reports {sum(co[k] for k in removed):,}; "
+          f"reports in both files with different rows {sum(1 for k in diff if k in co and k in cn)}")
 
 
 # Are the new reports the same provider and fiscal year as the removed ones?
