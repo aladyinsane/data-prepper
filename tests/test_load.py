@@ -487,6 +487,32 @@ class HeaderSkip(Case):
             with self.subTest(text=text):
                 self.assert_header_refused(text)
 
+    def test_quoted_header_spanning_two_lines_with_cr_only_line_ends_is_refused(self):
+        # old Mac line ends: a lone \r is the line break. The last text is caught only by
+        # the check for a \r inside a value (found by the 018 qa-peer).
+        for text in ('"Name\rof provider",Code\r1,2\r', '"H 1,H 2\r1,2\r3,4\r', '"H 1,H 2\r'):
+            with self.subTest(text=text):
+                self.assert_header_refused(text)
+
+    def test_header_past_line_1_in_a_zip_member_is_refused(self):
+        self.write_zip("in.zip", {"data.csv": '"Name\nof provider",Code\n1,2\n'})
+        self.write_config(one_table(src("in.zip", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("in.zip:data.csv runs past line 1", err)
+
+    def test_bad_header_in_the_second_of_several_files_is_refused(self):
+        # the first file is fine; the error names the second
+        self.write("p1.csv", "H 1,H 2\n1,1\n2,2\n")
+        self.write("p2.csv", '"H 1,H 2\n3,3\n4,4\n')
+        self.write_config(one_table(src("p*.csv", header="skip")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("p2.csv runs past line 1", err)
+        self.assertNotIn("p1.csv", err)
+
     def test_stray_quote_in_header_with_no_line_break_loads_nothing(self):
         # nothing follows the header, so no rows can be lost
         self.write("in.csv", '"H 1,H 2')
