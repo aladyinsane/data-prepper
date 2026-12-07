@@ -173,6 +173,15 @@ class RunUrl(Case):
                 self.assertIn("would read", err)
                 self.assertFalse(self.runs.exists())
 
+    def test_same_file_named_another_way_stops_before_the_run(self):
+        for path in ("DATA.CSV", "data.csv.", "data.csv "):
+            with self.subTest(path=path):
+                self.write_config(self._table(path))
+                code, _, err = self.url_run("--month", "2026-01")
+                self.assertEqual(code, 2)
+                self.assertIn("would read", err)
+                self.assertFalse(self.runs.exists())
+
     def test_pattern_that_also_matches_download_json_stops_before_the_run(self):
         for header in (True, False):
             with self.subTest(header=header):

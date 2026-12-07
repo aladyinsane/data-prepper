@@ -134,7 +134,7 @@ def execute_url(dataset_folder, url, month=None, data_home=DATA_HOME, runs_root=
     target = path.resolve()
     for table in config.tables.values():
         for found, _member in load.find_files(table, folder):
-            if found.resolve() != target:
+            if found.resolve() != target or found.name != path.name:
                 raise ConfigError(f"--url: table {table.name} would read {found}, not the downloaded {path.name}; "
                                   "its source.path must match only that file")
     return execute(dataset_folder, folder, runs_root, expect=(path.name, rec["sha256"]))
