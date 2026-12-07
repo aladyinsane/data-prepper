@@ -6,6 +6,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- The [source-link brief](docs/briefs/2026-12-06-source-link.md): answer or accept its four calls, and OK or change its proposed PROBLEM.md wording. Nothing is built until then.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
@@ -15,7 +16,11 @@ Current state only. Git history records what happened.
 ## Ready
 
 - Load: in the `"header": "skip"` check, `reader.line_num > 1` may never change the result (the `any(...)` part catches every case the 018 qa-peer tried, with `,` and default quoting). Remove it or find a case for a test. No chunk file yet.
-- Brief (Opus), being written in another session (2026-12-06): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
+- Source link, piece 1 of 5 ([source-link brief](docs/briefs/2026-12-06-source-link.md), PR #26): download step, `*.part` then rename, free-disk check, `download.json`. No chunk file yet.
+- Source link, piece 2 of 5: `run --url <link> [--month yyyy-mm]` sets the data root to the month folder. No chunk file yet.
+- Source link, piece 3 of 5: NPPES config reads the zip by patterns that survive next month's names. No chunk file yet.
+- Source link, piece 4 of 5: NPPES end to end from its link, numbers in the handoff. Needs Lauren's OK to download. No chunk file yet.
+- Source link, piece 5 of 5: HCRIS FY2023 from its link. Needs Lauren's OK to download. No chunk file yet.
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 - Load gaps left from 006 (a later chunk; no chunk file yet). Lauren said on 2026-11-20 these can wait: a stray quote on the last line of a file with no final line break still passes; the parse-error line can be far below the quote that caused it; "at byte N" in the bad-encoding message is not a file offset; an empty file with a header reports "file has None"; `csv.field_size_limit` is set at import for the whole process; a UTF-8 BOM in a file declared as another encoding is stored in the first value. Details in the [006 Handoff](chunks/006-skeleton-and-load.md).
 
