@@ -7,7 +7,7 @@ Current state only. Git history records what happened.
 ## Waiting on Lauren
 
 - Merge [PR #31](https://github.com/aladyinsane/data-prepper/pull/31) (PROBLEM.md: downloading from a link). A fresh qa-peer passed it.
-- Merge [PR #32](https://github.com/aladyinsane/data-prepper/pull/32) (chunk files 021 to 025) once its qa-peer passes.
+- Merge [PR #32](https://github.com/aladyinsane/data-prepper/pull/32) (chunk files 021 to 025). A fresh qa-peer passed it after one fix round.
 - OK the source-link steps under In progress before step 1 starts. Judgment calls in the chunks: a `--data-home` flag (default `C:\data`) so tests stay out of `C:\data`; `selftest.py` may change too; reuse checks the server with a HEAD request; no `Content-Length` stops.
 - [024](chunks/024-nppes-from-link.md) question: if CMS now serves the December NPPES file, rows cannot equal 011. Default: check rows against a line count instead; if it is still November's, also check its SHA-256 against the zip in `C:\data\nppes\2026-11`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
