@@ -40,6 +40,8 @@
 
 Built on branch `feat/download-step`, code on `180dbae`. 12 of 12 boxes met. Run on Python 3.14.6 and 3.12.15 (Windows 11, laptop). Not run on 3.13.
 
+**Fix round 1 (after the first qa-peer check: no blockers, three should-fix).** (1) `download.json` is now written to `download.json.part` before the data file is renamed, and if the record's rename fails the file goes back to `<name>.part`, so a finished file never lacks its record; errors there are `DownloadError`. (2) `Content-Length` must be ASCII digits (`²` passed `isdigit()` and then crashed `int()` with a traceback on the GET). (3) Windows device names (`CON`, `nul.zip`, `COM1.txt`, ...) are refused. Also from the nits: a GET that is not 200 stops; a folder that is a file stops with a `download:` line; the README says a query string is not used for the name. 7 new tests; 6 fail on `180dbae` and pass now (the seventh, HEAD and GET sizes differ, already passed). 281 tests and selftest pass on 3.14.6; the download tests pass on 3.12.15.
+
 **Evidence, one per box** (all in `tests/test_download.py`, a `ThreadingHTTPServer` on 127.0.0.1 port 0, opener with no proxy)
 1. `test_downloads_the_file_unchanged_with_a_record`: saved bytes equal served bytes; `download.json` has exactly `url`, `final_url`, `downloaded`, `file`, `bytes`, `sha256`, `last_modified`; no `.part` left.
 2. `test_bytes_equal_content_length_and_sha256_checked_a_second_way`: a separate HEAD gives the same `Content-Length`; `hashlib.sha256` of the saved file equals the record.

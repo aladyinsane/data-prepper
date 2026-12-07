@@ -41,8 +41,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(status)
             return
         body = route["body"]
-        self.send_response(200)
-        if not route.get("no_length"):
+        self.send_response(200 if head else route.get("get_status", 200))
+        if not head and "get_length" in route:  # a GET that says something else than the HEAD did
+            self.send_header("Content-Length", route["get_length"])
+        elif not route.get("no_length"):
             self.send_header("Content-Length", str(len(body)))
         if route.get("last_modified"):
             self.send_header("Last-Modified", route["last_modified"])
@@ -282,6 +284,58 @@ class Download(unittest.TestCase):
             with self.subTest(path=path):
                 self.stops(self.serve(path))
                 self.assertFalse(self.folder.exists())
+
+    def test_windows_device_names_stop(self):
+        for path in ("/CON", "/nul.zip", "/COM1.txt", "/lpt9", "/Aux.csv"):
+            with self.subTest(path=path):
+                self.stops(self.serve(path))
+                self.assertFalse(self.folder.exists())
+
+    def test_bad_content_length_on_the_get_stops_with_one_line(self):
+        for value in ("²", "12x", ""):
+            with self.subTest(value=value):
+                self.stops(self.serve("/data.zip", get_length=value))
+                self.assertFalse((self.folder / "data.zip").exists())
+
+    def test_get_with_another_size_than_the_head_stops(self):
+        msg = self.stops(self.serve("/data.zip", get_length=str(len(DATA) + 1)))
+        self.assertIn("try again", msg)
+        self.assertEqual(self.files(), {})
+
+    def test_get_that_is_not_200_stops(self):
+        msg = self.stops(self.serve("/data.zip", get_status=206))
+        self.assertIn("206", msg)
+        self.assertEqual(self.files(), {})
+
+    def test_folder_that_is_a_file_stops(self):
+        self.folder.parent.mkdir(parents=True)
+        self.folder.write_bytes(b"not a folder")
+        self.stops(self.serve("/data.zip"))
+        self.assertEqual(self.folder.read_bytes(), b"not a folder")
+
+    def test_record_that_cannot_be_written_leaves_no_finished_file(self):
+        self.folder.mkdir(parents=True)
+        (self.folder / "download.json.part").mkdir()  # cannot be opened as a file
+        msg = self.stops(self.serve("/data.zip"))
+        self.assertIn("cannot finish", msg)
+        self.assertFalse((self.folder / "data.zip").exists())
+        self.assertFalse((self.folder / "download.json").exists())
+
+    def test_record_rename_failing_puts_the_file_back_to_part(self):
+        url = self.serve("/data.zip")
+        real = download.os.rename
+
+        def rename(src, dst):
+            if Path(dst).name == "download.json":
+                raise PermissionError("made-up failure")
+            return real(src, dst)
+
+        with mock.patch.object(download.os, "rename", side_effect=rename):
+            self.stops(url)
+        self.assertEqual(sorted(self.files()), ["data.zip.part", "download.json.part"])
+        path, _, downloaded = download.fetch(url, self.folder)  # the next run starts over and works
+        self.assertTrue(downloaded)
+        self.assertEqual(path.read_bytes(), DATA)
 
     # --- standard library only
 

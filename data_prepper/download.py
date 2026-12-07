@@ -18,6 +18,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import shutil
 import urllib.error
 import urllib.parse
@@ -32,6 +33,8 @@ TIMEOUT = 60  # seconds without data before giving up
 RECORD = "download.json"
 # Characters Windows does not allow in a file name.
 BAD_NAME_CHARS = set('<>:"/\\|?*') | {chr(c) for c in range(32)}
+# Device names Windows reserves, with or without an extension.
+RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{n}" for d in ("COM", "LPT") for n in "123456789¹²³"}
 
 # The opener every request goes through. Tests swap it for one with no proxy.
 OPENER = urllib.request.build_opener()
@@ -57,14 +60,15 @@ def _name_from(final_url):
     """The file name: the last part of the final URL's path."""
     name = urllib.parse.unquote(urllib.parse.urlsplit(final_url).path.rsplit("/", 1)[-1])
     if (not name or name in (".", "..") or any(c in BAD_NAME_CHARS for c in name)
-            or name.endswith((".", " ")) or name.lower() in (RECORD, ) or name.lower().endswith(".part")):
+            or name.endswith((".", " ")) or name.lower() in (RECORD, ) or name.lower().endswith(".part")
+            or name.split(".", 1)[0].strip().upper() in RESERVED_NAMES):
         raise DownloadError(f"download: cannot take a file name from {final_url!r}")
     return name
 
 
 def _content_length(headers, url):
     value = headers.get("Content-Length")
-    if value is None or not value.strip().isdigit():
+    if value is None or not re.fullmatch(r"[0-9]+", value.strip()):
         raise DownloadError(f"download: the server gave no Content-Length for {url}, so the size cannot be checked")
     return int(value)
 
@@ -129,7 +133,10 @@ def fetch(url, folder):
     if rec is not None:
         raise DownloadError(f"download: {folder / RECORD} records another download; one download per folder")
 
-    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise DownloadError(f"download: cannot make the folder {folder}: {type(e).__name__}: {e}") from None
     free = _free_bytes(folder)
     if free < size:
         raise DownloadError(f"download: {name} is {size:,} bytes but {folder} has only {free:,} free")
@@ -139,6 +146,8 @@ def fetch(url, folder):
     got = 0
     try:
         with OPENER.open(url, timeout=TIMEOUT) as r:
+            if r.status != 200:
+                raise DownloadError(f"download: {url} answered HTTP {r.status}, not 200")
             if r.url != final_url or _content_length(r.headers, url) != size:
                 raise DownloadError(f"download: {url} changed between the size check and the download; try again")
             with open(part, "wb") as f:  # replaces a leftover .part, never the finished file
@@ -155,9 +164,6 @@ def fetch(url, folder):
     if got != size:
         raise DownloadError(f"download: {name} got {got:,} bytes but the server said {size:,}; left as {part.name}")
 
-    if target.exists():  # os.rename would replace it on some systems
-        raise DownloadError(f"download: {target} appeared during the download; not overwriting it")
-    os.rename(part, target)
     rec = {
         "url": url,
         "final_url": final_url,
@@ -167,9 +173,20 @@ def fetch(url, folder):
         "sha256": h.hexdigest(),
         "last_modified": last_modified,
     }
+    # The record is written first, so a failure here leaves only .part files and the next run starts over.
     tmp = folder / (RECORD + ".part")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(rec, f, indent=2)
-        f.write("\n")
-    os.rename(tmp, folder / RECORD)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rec, f, indent=2)
+            f.write("\n")
+        if target.exists() or (folder / RECORD).exists():  # os.rename would replace them on some systems
+            raise DownloadError(f"download: {target} or its {RECORD} appeared during the download; not overwriting it")
+        os.rename(part, target)
+        try:
+            os.rename(tmp, folder / RECORD)
+        except OSError:
+            os.rename(target, part)  # never leave the file without its record
+            raise
+    except OSError as e:
+        raise DownloadError(f"download: cannot finish {target}: {type(e).__name__}: {e}") from None
     return target, rec, True
