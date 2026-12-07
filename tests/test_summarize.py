@@ -209,14 +209,16 @@ class SumsCheckScale(SummarizeCase):
             self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
 
     def _overflow_case(self, kind, values, cast=False):
-        # values are (county, value); the run must finish and both checks pass
+        # values are (county, value); the run must finish and both checks pass.
+        # cast=True stores the values as whole numbers; a string is the type to cast to.
         text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(values))
         self.write("visits.csv", text)
         cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": kind}}
         extra = {}
         if cast:
-            self.write("rules/whole.sql", "-- kind: transform\n-- store the values as whole numbers\n"
-                       "select id, county, cast(paid as integer) as paid from visits;\n")
+            to = cast if isinstance(cast, str) else "integer"
+            self.write("rules/whole.sql", f"-- kind: transform\n-- store the values as {to}\n"
+                       f"select id, county, cast(paid as {to}) as paid from visits;\n")
             extra["model"] = {"visits": ["rules/whole.sql"]}
         self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
                                  summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}], **extra))
@@ -249,6 +251,23 @@ class SumsCheckScale(SummarizeCase):
         total, rows = self._overflow_case("integer", [("a", big), ("b", big), ("c", -big)])
         self.assertEqual(total, big)
         self.assertEqual(rows, [["a", "1", str(big)], ["b", "1", str(big)], ["c", "1", str(-big)]])
+
+    def test_integer_values_stored_as_text_add_exactly(self):
+        # sum() reads whole-number text as integers; the fallback must too (found by the 017 qa-peer)
+        v = 9 * 10 ** 18 + 1
+        total, rows = self._overflow_case("integer", [("a", v), ("a", v), ("b", 3), ("b", 1)], cast="text")
+        self.assertEqual(total, 2 * v + 4)
+        self.assertEqual(rows, [["a", "2", str(2 * v)], ["b", "2", "4"]])
+
+    def test_exact_sum_reads_values_as_sum_does(self):
+        agg = summarize.ExactSum()
+        for v in (" 7 ", "-2", "1.5", "abc", 2):
+            agg.step(v)
+        self.assertEqual(agg.finalize(), 8.5)
+        agg = summarize.ExactSum()
+        for v in (0.5, -0.5, 3):
+            agg.step(v)
+        self.assertIsInstance(agg.finalize(), float)  # floats that cancel still make a float, as in sum()
 
     def test_exact_sum_of_nothing_is_null(self):
         agg = summarize.ExactSum()

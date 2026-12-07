@@ -11,6 +11,7 @@ A SQL summary is written as the query gives it and is marked unchecked.
 
 import csv
 import math
+import re
 import sqlite3
 import time
 
@@ -24,6 +25,7 @@ FLOAT_TOLERANCE = 1e-9  # relative to the sum of absolute values; adding decimal
 SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "count({c})",
           "count_distinct": "count(DISTINCT {c})"}
 INT64_MIN, INT64_MAX = -2 ** 63, 2 ** 63 - 1
+WHOLE_RE = re.compile(r"\s*[+-]?[0-9]+\s*")
 
 
 def q(name):
@@ -88,27 +90,32 @@ class ExactSum:
     """sum() for integer totals that do not fit int64 partway. Whole numbers add exactly in Python.
 
     A result outside int64 comes back as its digits in text, as SQLite cannot hold it; read_sum() turns
-    that back into an int. Anything that is not a whole number is added the way sum() would read it."""
+    that back into an int. Values are read the way sum() reads them: text that is a whole number adds
+    exactly, other numeric text and floats add as floats, and anything else adds 0."""
 
     def __init__(self):
-        self.whole, self.other, self.any = 0, 0.0, False
+        self.whole, self.other, self.any, self.floats = 0, 0.0, False, False
 
     def step(self, v):
         if v is None:
             return
         self.any = True
+        if isinstance(v, str) and WHOLE_RE.fullmatch(v):
+            v = int(v)
         if isinstance(v, int):
             self.whole += v
-        else:
-            try:
-                self.other += float(v)
-            except (TypeError, ValueError):
-                pass
+            return
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return
+        self.other += f
+        self.floats = True
 
     def finalize(self):
         if not self.any:
             return None
-        if self.other:
+        if self.floats:
             return self.whole + self.other
         return self.whole if INT64_MIN <= self.whole <= INT64_MAX else str(self.whole)
 
