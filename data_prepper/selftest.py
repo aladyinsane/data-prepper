@@ -286,6 +286,73 @@ def check_merge(run, code, expect_code):
     return problems
 
 
+# Two more merge cases, since SQLite versions differ. A two-column key (region, clinic): clinic
+# alone repeats on the right, so only the pair is unique. And a key that is integer on the left and
+# text on the right: SQLite would quietly match "01" to 1, so the type check must stop the join.
+KEY_VISITS = "id,region,clinic\nK1,N,1\nK2,N,2\nK3,S,1\nK4,S,9\n"
+KEY_CLINICS = "region,clinic,county\nN,1,North one\nN,2,North two\nS,1,South one\nS,2,South two\n"
+TYPE_CLINICS = "clinic,county\n01,North\n2,South\n"
+
+
+def make_key_dataset(folder, name, clinics, clinic_types, on):
+    folder = Path(folder)
+    folder.mkdir(parents=True)
+    src = {"delimiter": ",", "header": True, "encoding": "utf-8"}
+    config = {
+        "dataset": name,
+        "tables": {
+            "visits": {"source": dict(src, path="visits.csv"),
+                       "columns": {"id": {"type": "text"}, "region": {"type": "text"}, "clinic": {"type": "integer"}}},
+            "clinics": {"source": dict(src, path="clinics.csv"),
+                        "columns": {c: {"type": t} for c, t in clinic_types}},
+        },
+        "merge": [{"left": "visits", "right": "clinics", "on": on, "expect": "many_to_one", "columns": ["county"]}],
+    }
+    (folder / "dataset.json").write_text(json.dumps(config), encoding="utf-8")
+    (folder / "visits.csv").write_text(KEY_VISITS, encoding="utf-8", newline="")
+    (folder / "clinics.csv").write_text(clinics, encoding="utf-8", newline="")
+
+
+def check_key_merge(run, code):
+    """The two-column key: each visit gets the county of its (region, clinic)."""
+    problems = []
+    e = json.loads((run.reports_dir / "04-merge.json").read_text(encoding="utf-8"))["joins"][0]
+    got = (e["rows_before"], e["rows_after"], e["left_rows_matched"], e["left_rows_unmatched"],
+           e["right_rows_unused"], e["match_rate"])
+    if got != (4, 4, 3, 1, 1, 0.75):
+        problems.append(f"two-column key: join counts {got}, expected (4, 4, 3, 1, 1, 0.75)")
+    con = sqlite3.connect(run.db_path)
+    try:
+        written = con.execute("select count(*) from sqlite_master where name = 'merged_visits'").fetchone()[0]
+        rows = con.execute('select id, county from "merged_visits" order by id').fetchall() if written else None
+    finally:
+        con.close()
+    if rows != [("K1", "North one"), ("K2", "North two"), ("K3", "South one"), ("K4", None)]:
+        problems.append(f"two-column key: merged_visits {rows}")
+    if code != 0:
+        problems.append(f"two-column key: exit code {code}, expected 0")
+    return problems
+
+
+def check_type_merge(run, code):
+    """Integer on the left, text on the right: the type check fails and no merged table is written."""
+    problems = []
+    e = json.loads((run.reports_dir / "04-merge.json").read_text(encoding="utf-8"))["joins"][0]
+    failed = [c["name"] for c in e["checks"] if c["status"] == "fail"]
+    if len(failed) != 1 or "same stored type" not in failed[0]:
+        problems.append(f"type mismatch: failed checks {failed}, expected the stored-type check")
+    con = sqlite3.connect(run.db_path)
+    try:
+        written = con.execute("select count(*) from sqlite_master where name = 'merged_visits'").fetchone()[0]
+    finally:
+        con.close()
+    if written:
+        problems.append("type mismatch: merged_visits was written for a join that failed")
+    if code != 1:
+        problems.append(f"type mismatch: exit code {code}, expected 1")
+    return problems
+
+
 def check_summarize(run, code):
     """Compare the summarize report and CSV to the known answers (the county of a visit comes from the merge)."""
     problems = []
@@ -402,7 +469,20 @@ def main():
                 problems.append(f"the run stopped before summarize, exit code {code}")
             if expect == 0 and not problems:  # the passing dataset goes on to summarize
                 sum_problems = check_summarize(run, code)
-        print("(the second made-up merge dataset has a duplicate clinic on purpose, so its run stops with exit code 1)")
+        # Merge, cases 3 and 4: a two-column key, and a key whose type differs between the sides.
+        g3 = Path(tmp) / "selftest_merge_two_keys"
+        make_key_dataset(g3, "selftest_merge_two_keys", KEY_CLINICS,
+                         [("region", "text"), ("clinic", "integer"), ("county", "text")], ["region", "clinic"])
+        g4 = Path(tmp) / "selftest_merge_types"
+        make_key_dataset(g4, "selftest_merge_types", TYPE_CLINICS, [("clinic", "text"), ("county", "text")], ["clinic"])
+        for folder_, check_fn in ((g3, check_key_merge), (g4, check_type_merge)):
+            try:
+                code, run = run_quietly(folder_, tmp)
+            except Exception as e:
+                print(f"FAIL merge: run stopped: {e}")
+                return 1
+            problems += check_fn(run, code)
+        print("(two made-up merge datasets stop on purpose with exit code 1: a duplicate clinic, and a key typed differently on each side)")
         report("merge", problems)
         if sum_problems is None:
             print("SKIP summarize (the merge part failed, so there is nothing to check)")

@@ -481,11 +481,16 @@ def load_config(folder):
 
         on_raw = mraw["on"]
         on = {}
+        pairs = None
         if isinstance(on_raw, list) and on_raw and all(isinstance(c, str) for c in on_raw):
             pairs = [(c, c) for c in on_raw]
-        elif isinstance(on_raw, dict) and on_raw and all(isinstance(c, str) for c in on_raw.values()):
-            pairs = list(on_raw.items())
-        else:
+        elif isinstance(on_raw, dict):
+            # A "note" string is ignored, as anywhere else, unless the left table has a column
+            # named note: then it is that column (dropping it would join on fewer columns).
+            pairs = list(on_raw.items()) if "note" in left_have else entries(on_raw, f"{where}.on")
+            if not pairs or not all(isinstance(c, str) for _, c in pairs):
+                pairs = None
+        if pairs is None:
             fail(f"{where}.on", "must be a list of column names, or an object mapping left columns to right columns")
         for lcol, rcol in pairs:
             lname = column(lcol, left_have, f"{where}.on", left)

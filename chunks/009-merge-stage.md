@@ -39,7 +39,7 @@
 
 1. Right side is unique on the `on` columns (error). This is the guard against rows multiplying.
 2. For `one_to_one` only: left side is unique on the `on` columns (error).
-3. Join columns have the same stored type on both sides (error). Compare the set of `typeof()` values of each `on` column on each side, ignoring null. SQLite treats the integer `1` and the text `'1'` as different, so a type mismatch gives zero matches without any error. This check is what catches it.
+3. Join columns have the same stored type on both sides (error). Compare the set of `typeof()` values of each `on` column on each side, ignoring null. A type mismatch gives a wrong join without any error. Which way depends on the declared column types: when one side is a typed `integer` column, SQLite turns the text `'01'` into `1` and they match; when neither side has a declared type (a column a model rule computed), the integer `1` and the text `'1'` do not match. This check is what catches both. (Corrected in chunk 020; the first version said only "zero matches".)
 4. Rows after = rows before (error).
 5. Match rate is at least `min_match_rate`, when set (error).
 

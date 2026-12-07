@@ -232,6 +232,34 @@ class ConfigErrors(MergeCase):
     def test_unknown_right_column(self):
         self.assert_config_error([join(on={"clinic": "nope"})], "'nope' is not a column of 'clinics'")
 
+    def test_note_in_an_on_object_is_ignored(self):
+        # chunk 006: a "note" string is ignored anywhere; it used to be read as a column name
+        self.make([join(on={"note": "why this key", "clinic": "clinic"}, columns=["county"])])
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(self.merge_report()["joins"][0]["on"], ["clinic"])  # same name both sides
+
+    def test_a_real_note_column_in_an_on_object_is_joined_on(self):
+        # if the left table has a column named note, it is a key, not a comment (020 qa-peer blocker)
+        visits = "id,clinic,note\nV1,C1,a\nV2,C1,b\n"
+        clinics = "clinic,note,county\nC1,a,North\nC1,b,South\n"  # clinic alone repeats; the pair does not
+        cols = {"id": {"type": "text"}, "clinic": {"type": "text"}, "note": {"type": "text"}}
+        ccols = {"clinic": {"type": "text"}, "note": {"type": "text"}, "county": {"type": "text"}}
+        for on in ({"note": "note", "clinic": "clinic"}, {"clinic": "clinic", "note": "note"}):
+            with self.subTest(on=on):
+                self.make([join(on=on, columns=["county"])], visits=visits, clinics=clinics, vcols=cols, ccols=ccols)
+                code, out, err = self.run_cli()
+                self.assertEqual((code, err), (0, ""))
+                self.assertEqual(sorted(self.merge_report()["joins"][0]["on"]), ["clinic", "note"])
+                self.assertEqual(self.query("select id, county from merged_visits order by id"),
+                                 [("V1", "North"), ("V2", "South")])
+
+    def test_on_object_with_only_a_note(self):
+        self.assert_config_error([join(on={"note": "no key yet"})], "merge[0].on")
+
+    def test_on_object_with_a_value_that_is_not_a_name(self):
+        self.assert_config_error([join(on={"clinic": 1})], "merge[0].on")
+
     def test_unknown_brought_column(self):
         self.assert_config_error([join(columns=["nope"])], "'nope' is not a column of 'clinics'")
 
