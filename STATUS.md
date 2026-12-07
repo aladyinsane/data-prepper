@@ -6,17 +6,16 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- Review and merge [PR #24](https://github.com/aladyinsane/data-prepper/pull/24): 015, a `"profile"` setting (`"full"`, `"basic"`, `"off"`). NPPES summarize 905 s to 100 s. A fresh qa-peer passed it with nits. After the merge: delete the branch and the worktree `C:\dev\data-prepper-wt\summarize-profile`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-015 Summarize: a cheaper profile ([chunk](chunks/015-summarize-profile.md), branch `feat/summarize-profile`). Lauren OK'd the plan and the three values (2026-12-06).
-1. Done (`4412473`, local): chunk file `chunks/015-summarize-profile.md`, then build in a worktree: a dataset setting `"profile"` with `"full"` (default, as now), `"basic"` (count, nulls, min, max; no distinct) or `"off"`. Check: unit tests pass and selftest passes.
-2. Done (`d11b747`, local): summarize 905 s to 100 s, whole run 1,975 s to 1,167 s, every check passes. NPPES set to `"basic"` and a full run. Check: summarize seconds well under 905, all checks pass.
-3. Fresh qa-peer, then push and a PR. Check: the PR link and the qa-peer verdict.
+(none)
 
 ## Ready
 
+- Summarize: `q()` does not escape a `"` in a column name, so a model-rule column like `it"s` fails summarize with exit 2 (pre-existing; from the 015 check). No chunk file yet.
 - Load: unit tests for the 014 header refusal with `\r`-only line ends, a zip member, and a bad second file among several (all three work by qa-peer probe; from the 014 check). No chunk file yet.
 - Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
 - Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
