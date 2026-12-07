@@ -10,15 +10,18 @@ datasets of its own; the one that passes also carries the summarize stage.
 import contextlib
 import csv
 import hashlib
+import http.server
 import io
 import json
 import sqlite3
 import sys
 import tempfile
+import threading
+import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import run as run_mod
+from . import download, run as run_mod
 
 CLINICS = 20
 VISITS = 300
@@ -378,6 +381,86 @@ def check_summarize(run, code):
     return problems
 
 
+DOWNLOAD_CSV = b"id,amount\r\n1,10\r\n2,20\r\n3,30\r\n"
+
+
+class _Serve(http.server.BaseHTTPRequestHandler):
+    """Serves DOWNLOAD_CSV at /files/selftest.csv on 127.0.0.1 and counts GETs."""
+
+    def log_message(self, *args):
+        pass
+
+    def _answer(self, head):
+        if self.path != "/files/selftest.csv":
+            self.send_error(404)
+            return
+        if not head:
+            self.server.gets += 1
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(DOWNLOAD_CSV)))
+        self.send_header("Last-Modified", "Thu, 01 Jan 2026 00:00:00 GMT")
+        self.end_headers()
+        if not head:
+            self.wfile.write(DOWNLOAD_CSV)
+
+    def do_HEAD(self):
+        self._answer(True)
+
+    def do_GET(self):
+        self._answer(False)
+
+
+def check_download(tmp):
+    """run --url against a server on 127.0.0.1: the file lands in <home>/<dataset>/<month>/,
+    every stage runs, and a second run downloads nothing and reads the same file."""
+    problems = []
+    folder = Path(tmp) / "selftest_download"
+    folder.mkdir()
+    cfg = {"dataset": "selftest_download",
+           "tables": {"amounts": {"source": {"path": "selftest.csv", "delimiter": ",", "header": True, "encoding": "utf-8"},
+                                  "columns": {"id": {"type": "integer"}, "amount": {"type": "integer"}}, "key": ["id"]}}}
+    (folder / "dataset.json").write_text(json.dumps(cfg), encoding="utf-8")
+    home = Path(tmp) / "home"
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Serve)
+    server.gets = 0
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/files/selftest.csv"
+    opener = download.OPENER
+    download.OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # 127.0.0.1 never via a proxy
+    try:
+        shas = []
+        for attempt in (1, 2):
+            with contextlib.redirect_stdout(io.StringIO()):
+                code, run = run_mod.execute_url(folder, url, "2026-01", home, Path(tmp) / "runs")
+            if code != 0:
+                problems.append(f"run {attempt}: exit code {code}, expected 0")
+            reports = sorted(p.name for p in run.reports_dir.iterdir())
+            if len(reports) != 5:
+                problems.append(f"run {attempt}: {len(reports)} reports, expected 5")
+            load = json.loads((run.reports_dir / "01-load.json").read_text(encoding="utf-8"))
+            t = load["tables"]["amounts"]
+            if t["rows_loaded"] != 3:
+                problems.append(f"run {attempt}: rows loaded {t['rows_loaded']}, expected 3")
+            shas.append(t["files"][0]["sha256"])
+        month = home / "selftest_download" / "2026-01"
+        saved = (month / "selftest.csv").read_bytes()
+        rec = json.loads((month / "download.json").read_text(encoding="utf-8"))
+        if saved != DOWNLOAD_CSV:
+            problems.append("the saved file differs from the served bytes")
+        want = hashlib.sha256(DOWNLOAD_CSV).hexdigest()
+        if rec["sha256"] != want or rec["bytes"] != len(DOWNLOAD_CSV):
+            problems.append(f"download.json has {rec['bytes']} bytes, {rec['sha256']}; expected {len(DOWNLOAD_CSV)}, {want}")
+        if shas != [want, want]:
+            problems.append(f"load read SHA-256 {shas}, expected {want} twice")
+        if server.gets != 1:
+            problems.append(f"the server saw {server.gets} downloads, expected 1 (the second run should reuse the file)")
+    finally:
+        download.OPENER = opener
+        server.shutdown()
+        server.server_close()
+    return problems
+
+
 def report_parses(path):
     try:
         json.loads(path.read_text(encoding="utf-8"))
@@ -488,4 +571,10 @@ def main():
             print("SKIP summarize (the merge part failed, so there is nothing to check)")
         else:
             report("summarize", sum_problems)
+
+        try:
+            report("download (run --url)", check_download(tmp))
+        except Exception as e:
+            print(f"FAIL download (run --url): run stopped: {e}")
+            return 1
     return 0 if ok else 1

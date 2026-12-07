@@ -24,6 +24,10 @@ def build_parser():
     r.add_argument("dataset_folder", help="folder holding dataset.json")
     r.add_argument("--data-root", help="folder that relative source paths are resolved against (default: the dataset folder)")
     r.add_argument("--runs", default="runs", help="folder for run output (default: runs/ in the current folder)")
+    r.add_argument("--url", help="download this public file first, then run from its folder")
+    r.add_argument("--month", help="with --url: the yyyy-mm folder to download into (default: this month)")
+    r.add_argument("--data-home",
+                   help=f"with --url: where <dataset>/<yyyy-mm>/ folders go (default: {run_mod.DATA_HOME})")
     sub.add_parser("selftest", help="run a small made-up dataset through every stage")
     return p
 
@@ -41,7 +45,17 @@ def main(argv=None):
 
         return selftest.main()
     try:
-        code, run = run_mod.execute(args.dataset_folder, args.data_root, args.runs)
+        if args.url is None:
+            for flag, value in (("--month", args.month), ("--data-home", args.data_home)):
+                if value is not None:
+                    raise ConfigError(f"{flag} needs --url")
+            code, run = run_mod.execute(args.dataset_folder, args.data_root, args.runs)
+        else:
+            if args.data_root is not None:
+                raise ConfigError("--url and --data-root cannot be used together: --url sets the data root")
+            code, run = run_mod.execute_url(args.dataset_folder, args.url, args.month,
+                                             run_mod.DATA_HOME if args.data_home is None else args.data_home,
+                                             args.runs)
     except ConfigError as e:
         _one_line(e)
         return 2
