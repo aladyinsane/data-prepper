@@ -1,6 +1,6 @@
 # 022: `run --url` and the month folder
 
-- **Status:** Ready
+- **Status:** In progress (PR open, waiting on qa-peer and the merge)
 - **Who:** agent
 - **Goal:** `python -m data_prepper run <dataset folder> --url <link> [--month yyyy-mm]` downloads the file to `<data home>\<dataset>\<yyyy-mm>\` with the 021 step, then runs all five stages with that folder as the data root. Piece 2 of the [source-link brief](../docs/briefs/2026-12-06-source-link.md).
 - **Inputs:** [chunk 021](021-download-step.md) merged. `data_prepper/cli.py`, `data_prepper/run.py`, `data_prepper/selftest.py`, `README.md`. The brief's calls (defaults accepted 2026-12-06).
@@ -20,17 +20,38 @@
 - The brief's box says only `download.py`, `cli.py` and `run.py` change under `data_prepper/`. Selftest covering the step means `selftest.py` changes too. This chunk allows it.
 
 - **Done when:**
-  - [ ] A test with a local test server and a made-up dataset: `run --url ... --data-home <temp> --month 2026-01` exits 0, the file and `download.json` are in `<temp>\<dataset>\2026-01\`, and five reports are written.
-  - [ ] Without `--month` the folder is the current local month (test patches the clock).
-  - [ ] `--month` without `--url`, `--url` with `--data-root`, and a bad month (`2026-13`, `26-01`, `2026-1`) each exit 2 with one line.
-  - [ ] A bad config with `--url` exits 2 and the test server sees no request.
-  - [ ] A failed download exits 2 with one line, no run folder is made, and load never reads a `*.part` file.
-  - [ ] Running the same command twice: the second run downloads nothing (no GET) and its load report has the same SHA-256 as the first.
-  - [ ] Selftest covers `--url` against a local test server and prints PASS. It touches no network beyond 127.0.0.1.
-  - [ ] Every existing test passes unchanged. `git diff --stat main -- data_prepper/` shows only `cli.py`, `run.py`, `selftest.py` (and nothing in `download.py` unless a fix is named in the Handoff).
-  - [ ] README usage line and a short paragraph on `--url`, `--month` and `--data-home`.
+  - [x] A test with a local test server and a made-up dataset: `run --url ... --data-home <temp> --month 2026-01` exits 0, the file and `download.json` are in `<temp>\<dataset>\2026-01\`, and five reports are written.
+  - [x] Without `--month` the folder is the current local month (test patches the clock).
+  - [x] `--month` without `--url`, `--url` with `--data-root`, and a bad month (`2026-13`, `26-01`, `2026-1`) each exit 2 with one line.
+  - [x] A bad config with `--url` exits 2 and the test server sees no request.
+  - [x] A failed download exits 2 with one line, no run folder is made, and load never reads a `*.part` file.
+  - [x] Running the same command twice: the second run downloads nothing (no GET) and its load report has the same SHA-256 as the first.
+  - [x] Selftest covers `--url` against a local test server and prints PASS. It touches no network beyond 127.0.0.1.
+  - [x] Every existing test passes unchanged. `git diff --stat main -- data_prepper/` shows only `cli.py`, `run.py`, `selftest.py` (and nothing in `download.py` unless a fix is named in the Handoff).
+  - [x] README usage line and a short paragraph on `--url`, `--month` and `--data-home`.
 - **Out of scope:** NPPES and HCRIS configs (023 to 025). Any real download.
 
 ## Handoff
 
-(none yet)
+Built on branch `feat/run-url`, code on `4510cf0`. 9 of 9 boxes met. Run on Python 3.14.6 and 3.12.15 (Windows 11, laptop). Not run on 3.13.
+
+**Evidence, one per box** (`tests/test_run_url.py`, the 021 test server on 127.0.0.1, opener with no proxy, temp folders only)
+1. `test_downloads_into_the_month_folder_and_runs_all_stages`: exit 0, `data.csv` and `download.json` in `<temp>\home\t\2026-01`, five reports, 3 rows loaded.
+2. `test_default_month_is_this_month_on_the_local_clock` (`run.this_month` patched to `2031-07`) and `test_this_month_is_yyyy_mm`.
+3. `test_bad_arguments_stop_with_one_line`: `--month` without `--url`, `--data-home` without `--url`, `--url` with `--data-root`, months `2026-13`, `26-01`, `2026-1`, `2026-00`. Each exit 2, one line; no request, no data home, no runs folder.
+4. `test_bad_config_stops_before_any_request`: broken JSON, exit 2, the server sees nothing.
+5. `test_failed_download_stops_before_the_run_folder` (cut off, HTTP 500): exit 2, one line starting `error: download: `, no runs folder, no finished file. `test_part_file_is_never_read`: after a cut-off download only `data.csv.part` is in the month folder, and a `--data-root` run on it stops (no `data.csv`).
+6. `test_same_command_twice_downloads_once_and_reads_the_same_file`: no GET the second time, "reused" printed, same SHA-256 in both load reports, two run folders. Also `test_changed_file_on_the_server_stops_and_keeps_the_old_one`.
+7. Selftest prints `PASS download (run --url)` on 3.14.6 and 3.12.15. It serves a 3-row CSV on 127.0.0.1 with its own server and an opener with no proxy, runs `execute_url` twice, and checks exit 0, five reports, 3 rows, the saved bytes, `download.json`, the same SHA-256 in both load reports, and one GET. With `download.fetch` patched to delete the folder first (so reuse is broken), the part reports "the server saw 2 downloads, expected 1".
+8. 292 tests OK (282 before; no existing test changed). `git diff --stat main -- data_prepper/`: `cli.py`, `run.py`, `selftest.py`, and 2 lines in `download.py` (below).
+9. README: a usage line, a `--url` bullet, the selftest bullet, and the Download section no longer says "not used yet".
+
+**Fix in `download.py`, named as the chunk asks:** an `HTTPError` is also an open response; it is now closed before the stop. Under `unittest` the unclosed one printed a `ResourceWarning` on stderr, so "one line" failed. With `-W error::ResourceWarning` the download and `--url` tests pass.
+
+**Judgment calls (change any you disagree with)**
+- `--data-home` without `--url` is an error too, like `--month`, so a flag that would do nothing never passes silently.
+- The download line printed before the stages: `download: <path> (<bytes> bytes, downloaded)` or `(..., already there, reused)`.
+
+**Not checked:** a real CMS link (024, 025). Load itself still matches `*.part` if a config's `path` pattern is wide enough (for example `data*`); `--url` never runs after a failed download, and a later `--url` run renames or replaces the `.part`, so this only matters for a hand `--data-root` run on that folder. Not changed here (load is out of scope).
+
+**Where to pick up:** a fresh qa-peer checks this branch, then Lauren merges. Then step 3, chunk 023.
