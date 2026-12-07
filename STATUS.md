@@ -12,7 +12,7 @@ Current state only. Git history records what happened.
 
 015 Summarize: a cheaper profile ([chunk](chunks/015-summarize-profile.md), branch `feat/summarize-profile`). Lauren OK'd the plan and the three values (2026-12-06).
 1. Done (`4412473`, local): chunk file `chunks/015-summarize-profile.md`, then build in a worktree: a dataset setting `"profile"` with `"full"` (default, as now), `"basic"` (count, nulls, min, max; no distinct) or `"off"`. Check: unit tests pass and selftest passes.
-2. NPPES set to `"basic"` and a full run. Check: summarize seconds well under 905, all checks pass.
+2. Done (`d11b747`, local): summarize 905 s to 100 s, whole run 1,975 s to 1,167 s, every check passes. NPPES set to `"basic"` and a full run. Check: summarize seconds well under 905, all checks pass.
 3. Fresh qa-peer, then push and a PR. Check: the PR link and the qa-peer verdict.
 
 ## Ready
