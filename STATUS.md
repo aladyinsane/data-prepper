@@ -6,7 +6,8 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- [024](chunks/024-nppes-from-link.md) question, needed by step 4: if CMS now serves the December NPPES file, rows cannot equal 011. Default: check rows against a line count instead; if it is still November's, also check its SHA-256 against the zip in `C:\data\nppes\2026-11`.
+- Step 4 download OK: `NPPES_Data_Dissemination_November_2026_V2.zip` from `https://download.cms.gov/nppes/`, 1,130,479,129 bytes (HEAD, 2026-12-07; same size as the zip in `C:\data\nppes\2026-11`, so the 024 question's November case applies). Disk: the zip in `C:\data\nppes\2026-12\` plus about 21 GB of `work.db`; 239 GB free.
+- Step 5 download OK: `HOSP10FY2023.ZIP` from `https://downloads.cms.gov/FILES/HCRIS/`, 136,799,140 bytes (HEAD, 2026-12-07). CMS changed it on 5 Oct 2026 (daita's copy is 136,624,353 bytes), so SHA-256 and rows will differ from daita's; the Handoff will say how. Disk: the zip plus about 8 GB of `work.db`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
@@ -14,7 +15,7 @@ Current state only. Git history records what happened.
 Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step. Lauren OK'd the steps and the chunks' judgment calls on 2026-12-06.
 1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
 2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
-3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns (building, worktree `nppes-zip`). Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
+3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns ([PR #35](https://github.com/aladyinsane/data-prepper/pull/35), fresh qa-peer checking). Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
 4. [024](chunks/024-nppes-from-link.md) NPPES from its link. Asks you first (file, link, size). Check: the Handoff's rows, SHA-256 and run time.
 5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link. Asks you first. Check: SHA-256 against daita's record and rows against a daita-copy run.
 
