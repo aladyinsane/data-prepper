@@ -15,12 +15,13 @@ Current state only. Git history records what happened.
 Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step. Lauren OK'd the steps and the chunks' judgment calls on 2026-12-06.
 1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
 2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
-3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns ([PR #35](https://github.com/aladyinsane/data-prepper/pull/35), fresh qa-peer checking). Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
+3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Done: [PR #35](https://github.com/aladyinsane/data-prepper/pull/35) merged 2026-12-07 (qa-peer passed; merged by Claude with Lauren's overnight OK). The run on `C:\data\nppes\2026-11` loaded 9,891,116 and 866,962 rows in 1,184 s.
 4. [024](chunks/024-nppes-from-link.md) NPPES from its link. Asks you first (file, link, size). Check: the Handoff's rows, SHA-256 and run time.
 5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link. Asks you first. Check: SHA-256 against daita's record and rows against a daita-copy run.
 
 ## Ready
 
+- NPPES config: two monthly zips in one `--data-root` folder both load and double every row, and weekly zips stay out only because CMS names them MMDDYY. Say both in the config note (023 qa-peer nits). `--url` runs are safe: one download per folder.
 - Config: a `dataset` name that Windows reserves (`CON`, `NUL`, `COM1`) is accepted and makes folders with that name. Refuse it in `config.py` (found by the 022 qa-peer; predates 022). No chunk file yet.
 - Load: in the `"header": "skip"` check, `reader.line_num > 1` may never change the result (the `any(...)` part catches every case the 018 qa-peer tried, with `,` and default quoting). Remove it or find a case for a test. No chunk file yet.
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
