@@ -14,8 +14,8 @@ Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one 
 1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
 2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
 3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Done: [PR #35](https://github.com/aladyinsane/data-prepper/pull/35) merged 2026-12-07 (qa-peer passed; merged by Claude with Lauren's overnight OK). The run on `C:\data\nppes\2026-11` loaded 9,891,116 and 866,962 rows in 1,184 s.
-4. [024](chunks/024-nppes-from-link.md) NPPES from its link (building, worktree `nppes-link`; Lauren OK'd both downloads 2026-12-07). Check: the Handoff's rows, SHA-256 and run time.
-5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link. Asks you first. Check: SHA-256 against daita's record and rows against a daita-copy run. Daita-copy baseline done 2026-12-07, exit 0: rpt 6,109, nmrc 19,574,053, alpha 3,778,351 rows; 336 s; reports in `%LOCALAPPDATA%\Temp\data-prepper-025\daita-runs\hcris\20261207T085127Z`.
+4. [024](chunks/024-nppes-from-link.md) NPPES from its link ([PR #36](https://github.com/aladyinsane/data-prepper/pull/36), fresh qa-peer checking; Lauren OK'd both downloads 2026-12-07). Check: the Handoff's rows, SHA-256 and run time.
+5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link (building, worktree `hcris-link`). Check: SHA-256 against daita's record and rows against a daita-copy run. Daita-copy baseline done 2026-12-07, exit 0: rpt 6,109, nmrc 19,574,053, alpha 3,778,351 rows; 336 s; reports in `%LOCALAPPDATA%\Temp\data-prepper-025\daita-runs\hcris\20261207T085127Z`.
 
 ## Ready
 
