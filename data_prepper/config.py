@@ -474,7 +474,9 @@ def load_config(folder):
         if isinstance(on_raw, list) and on_raw and all(isinstance(c, str) for c in on_raw):
             pairs = [(c, c) for c in on_raw]
         elif isinstance(on_raw, dict):
-            pairs = entries(on_raw, f"{where}.on")  # a "note" string is ignored, as anywhere else
+            # A "note" string is ignored, as anywhere else, unless the left table has a column
+            # named note: then it is that column (dropping it would join on fewer columns).
+            pairs = list(on_raw.items()) if "note" in left_have else entries(on_raw, f"{where}.on")
             if not pairs or not all(isinstance(c, str) for _, c in pairs):
                 pairs = None
         if pairs is None:
