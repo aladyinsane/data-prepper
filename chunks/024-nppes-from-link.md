@@ -1,6 +1,6 @@
 # 024: NPPES end to end from its link
 
-- **Status:** Ready. Needs Lauren's OK to download.
+- **Status:** Ready (the download waits on Lauren's OK)
 - **Who:** agent, with Lauren's OK for the download
 - **Goal:** NPPES runs from its CMS link with one command, and the numbers go in the Handoff. Piece 4 of the [source-link brief](../docs/briefs/2026-12-06-source-link.md), and the first Done when box in `PROBLEM.md`.
 - **Inputs:** chunks [021](021-download-step.md) to [023](023-nppes-zip-patterns.md) merged. The link, which Lauren gives (finding it is out of scope). [Chunk 011](011-nppes-by-config.md) numbers: about 35 min from an unzipped file, `work.db` 1.6x the 11.8 GB source.

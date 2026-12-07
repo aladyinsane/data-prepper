@@ -30,6 +30,7 @@
   - [ ] A cut-off download (server closes early) and a server error (404, 500): only `<name>.part` or nothing is left, no `<name>`, exit-2 error with one line.
   - [ ] No `Content-Length`, a `file:` or `ftp:` link, and free disk under the size (disk check patched in the test): each stops with one line before any file is written.
   - [ ] A redirect is followed and the final URL is recorded.
+  - [ ] `download.py` imports only standard library modules.
   - [ ] No test touches the internet or `C:\data`. Every test uses a temp folder.
   - [ ] `python -m unittest discover tests` and `python -m data_prepper selftest` pass. `git diff --stat main -- data_prepper/` shows only the new `download.py`.
   - [ ] README has a short Download section: what it does, `download.json`, reuse, and when it stops.

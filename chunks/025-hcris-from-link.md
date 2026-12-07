@@ -1,6 +1,6 @@
 # 025: HCRIS FY2023 from its link
 
-- **Status:** Ready. Needs Lauren's OK to download.
+- **Status:** Ready (the download waits on Lauren's OK)
 - **Who:** agent, with Lauren's OK for the download
 - **Goal:** HCRIS FY2023 runs from its CMS link with one command, the same as from the daita copy. Piece 5 of the [source-link brief](../docs/briefs/2026-12-06-source-link.md).
 - **Inputs:** chunks [021](021-download-step.md) and [022](022-run-url-flag.md) merged. `datasets/hcris/dataset.json` (already reads `HOSP10FY*.ZIP` by pattern). The link daita used: `https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2023.ZIP`, 136,624,353 bytes, SHA-256 `adf2ed82...35b42b`, Last-Modified 14 Jul 2026 (from daita's read-only `fetch.json`, 2026-09-28). [Chunk 010](010-summarize-stage.md) numbers: about 327 s, `work.db` 7.4 GiB, 254,458 summary groups.
