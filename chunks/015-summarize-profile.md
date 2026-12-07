@@ -12,10 +12,11 @@
   - [x] Any other value (wrong case, a space, a boolean, a number, null) is exit 2 naming `profile`.
   - [x] `"profile"` is in the report body as the level used.
   - [x] Unit tests and `python -m data_prepper selftest` pass.
-  - [ ] NPPES with `"basic"`: a full run exits 0, every check in all five reports passes, and summarize takes well under 905 s.
+  - [x] NPPES with `"basic"`: a full run exits 0, every check in all five reports passes, and summarize takes well under 905 s.
   - [x] README says what the three values do.
 - **Out of scope:** estimated distinct counts, profiling only some columns, profiles of tables read only by SQL summaries, other summarize items in STATUS.
 
 ## Handoff
 
-(not yet written)
+**NPPES run (step 2).** `datasets/nppes/dataset.json` has `"profile": "basic"`. Command: `python -m data_prepper run datasets/nppes --data-root C:\data
+ppes6-11 --runs %TEMP%\data-prepper-nppesuns`, on `4412473` plus this config change. Exit 0, 1,167 s wall. Seconds from report start and finish: load 295, clean 682, model 64, merge 26, summarize 100 (the profile of 330 columns 86.9 s, the summary 12.4 s). The 014 run took 905 s in summarize and 1,975 s in all. Load 9,891,116 and 866,962 rows, 0 bad, the same as 014. Every check in all five reports passes. Second way: count, nulls, min and max of four columns (`npi`, `entity_type_code`, `other_provider_identifier_state_15`, `certification_date`) recomputed with separate queries on `work.db` all match the profile. The run folder (18 GiB) was deleted after the checks.
