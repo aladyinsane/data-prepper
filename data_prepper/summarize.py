@@ -97,7 +97,8 @@ class ExactSum:
     number; other text, and any blob, adds its numeric prefix (0.0 if none) and makes the result a float,
     as does a float. Two differences, both only once a value is past int64 or a float is involved:
     whole-number text past int64 stays exact (sum() rounds it to a float), and floats add exactly then
-    round once (sum() adds with compensation, so the last bit can differ)."""
+    round once (sum() adds with compensation: usually the last bit can differ, and when huge values
+    cancel, sum() can be further off)."""
 
     def __init__(self):
         self.whole, self.any, self.floats = 0, False, False
@@ -132,7 +133,12 @@ class ExactSum:
         if not self.any:
             return None
         if not self.floats:
-            return self.whole if INT64_MIN <= self.whole <= INT64_MAX else str(self.whole)
+            if INT64_MIN <= self.whole <= INT64_MAX:
+                return self.whole
+            try:
+                return str(self.whole)
+            except ValueError:  # more digits than Python will write out: sum() gives inf here too
+                return math.inf if self.whole > 0 else -math.inf
         try:
             hi = float(self.whole)
         except OverflowError:
