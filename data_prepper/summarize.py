@@ -25,7 +25,10 @@ FLOAT_TOLERANCE = 1e-9  # relative to the sum of absolute values; adding decimal
 SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "count({c})",
           "count_distinct": "count(DISTINCT {c})"}
 INT64_MIN, INT64_MAX = -2 ** 63, 2 ** 63 - 1
-WHOLE_RE = re.compile(r"\s*[+-]?[0-9]+\s*")
+# How SQLite reads text as a number: ASCII spaces only, then the longest numeric prefix (none: 0.0).
+SPACE = "[ \t\n\v\f\r]*"
+WHOLE_RE = re.compile(f"{SPACE}[+-]?[0-9]+{SPACE}")
+PREFIX_RE = re.compile(f"{SPACE}([+-]?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)")
 
 
 def q(name):
@@ -90,8 +93,9 @@ class ExactSum:
     """sum() for integer totals that do not fit int64 partway. Whole numbers add exactly in Python.
 
     A result outside int64 comes back as its digits in text, as SQLite cannot hold it; read_sum() turns
-    that back into an int. Values are read the way sum() reads them: text that is a whole number adds
-    exactly, other numeric text and floats add as floats, and anything else adds 0."""
+    that back into an int. Values are read close to the way sum() reads them: whole-number text adds
+    exactly; other text adds its numeric prefix (0.0 if none) and makes the result a float, as does a
+    float. Unlike sum(), whole-number text past int64 stays exact."""
 
     def __init__(self):
         self.whole, self.other, self.any, self.floats = 0, 0.0, False, False
@@ -100,16 +104,18 @@ class ExactSum:
         if v is None:
             return
         self.any = True
-        if isinstance(v, str) and WHOLE_RE.fullmatch(v):
-            v = int(v)
+        if isinstance(v, bytes):
+            v = v.decode("utf-8", "replace")
+        if isinstance(v, str):
+            if WHOLE_RE.fullmatch(v):
+                v = int(v)
+            else:
+                m = PREFIX_RE.match(v)
+                v = float(m.group(1)) if m else 0.0
         if isinstance(v, int):
             self.whole += v
             return
-        try:
-            f = float(v)
-        except (TypeError, ValueError):
-            return
-        self.other += f
+        self.other += v
         self.floats = True
 
     def finalize(self):

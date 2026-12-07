@@ -260,14 +260,23 @@ class SumsCheckScale(SummarizeCase):
         self.assertEqual(rows, [["a", "2", str(2 * v)], ["b", "2", "4"]])
 
     def test_exact_sum_reads_values_as_sum_does(self):
-        agg = summarize.ExactSum()
-        for v in (" 7 ", "-2", "1.5", "abc", 2):
-            agg.step(v)
-        self.assertEqual(agg.finalize(), 8.5)
-        agg = summarize.ExactSum()
-        for v in (0.5, -0.5, 3):
-            agg.step(v)
-        self.assertIsInstance(agg.finalize(), float)  # floats that cancel still make a float, as in sum()
+        # each list is one group; ExactSum must give what SQLite's sum() gives, value and type
+        # (the odd text cases were found by the 017 qa-peer recheck)
+        import sqlite3
+
+        groups = [[" 7 ", "-2", "1.5", "abc", 2], ["abc"], ["abc", 1], ["", " "], [0.5, -0.5, 3], ["\t+4\n", "-1"],
+                  ["\x1c5"], ["5\x1f"], ["12abc", "3 4", "1e", "2.5e1x"], ["inf", "nan", "Infinity", "1_000"],
+                  ["١٢", "12\xa0", "\xa012"], ["0x10", "- 5", "+-1"], [".5", "5."], [b"5", b"abc"]]
+        con = sqlite3.connect(":memory:")
+        self.addCleanup(con.close)  # an unclosed connection warns on stderr in a later test
+        con.execute("create table t (g, v)")
+        for i, vals in enumerate(groups):
+            con.executemany("insert into t values (?, ?)", [(i, v) for v in vals])
+        con.create_aggregate("dp_exact_sum", 1, summarize.ExactSum)
+        for i, vals in enumerate(groups):
+            with self.subTest(vals=vals):
+                want, got = con.execute("select sum(v), dp_exact_sum(v) from t where g = ?", (i,)).fetchone()
+                self.assertEqual((got, type(got)), (want, type(want)))
 
     def test_exact_sum_of_nothing_is_null(self):
         agg = summarize.ExactSum()
