@@ -21,7 +21,7 @@ DISK_ERRORS = {sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPE
 
 
 def q(name):
-    return '"' + name + '"'
+    return '"' + name.replace('"', '""') + '"'
 
 
 def count_rows(con, table):

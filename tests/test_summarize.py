@@ -287,6 +287,18 @@ class SumsCheckScale(SummarizeCase):
         self.ok()
         self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
 
+    def test_a_double_quote_in_a_model_column_name(self):
+        # a model rule can make any column name; the profile reads every column of the table
+        self.write("visits.csv", "id,county,paid" + chr(10) + "V1,a,2" + chr(10) + "V2,a,3" + chr(10) + "V3,b,4" + chr(10))
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": "number"}}
+        self.write("rules/quote.sql", "-- kind: transform" + chr(10) + "-- a column with a double quote in its name" + chr(10)
+                   + 'select id, county, paid, county as "it""s" from visits;' + chr(10))
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 model={"visits": ["rules/quote.sql"]},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}]))
+        self.ok()
+        self.assertEqual(self.report()["profiles"]["visits"]["columns"]['it"s']["distinct"], 2)
+
     def test_smallest_integer_in_a_number_column_does_not_overflow_the_check(self):
         # abs() of the smallest 64-bit integer overflows; the scale reads the value as a float first
         self.write("visits.csv", "id,county,paid" + chr(10) + "V1,a,-9223372036854775808" + chr(10) + "V2,a,3" + chr(10))
