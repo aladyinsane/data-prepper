@@ -266,7 +266,9 @@ class SumsCheckScale(SummarizeCase):
 
         groups = [[" 7 ", "-2", "1.5", "abc", 2], ["abc"], ["abc", 1], ["", " "], [0.5, -0.5, 3], ["\t+4\n", "-1"],
                   ["\x1c5"], ["5\x1f"], ["12abc", "3 4", "1e", "2.5e1x"], ["inf", "nan", "Infinity", "1_000"],
-                  ["١٢", "12\xa0", "\xa012"], ["0x10", "- 5", "+-1"], [".5", "5."], [b"5", b"abc"]]
+                  ["\u0661\u0662", "12\xa0", "\xa012"], ["0x10", "- 5", "+-1"], [".5", "5."], [b"5"], [b"5", 1], [b"abc"],
+                  [0.1] * 10, [1e100, 1.0, -1e100], [1e16, 1.0, 1.0], [2 ** 53 + 1, 0.5], ["1e999", 1],
+                  ["9" * 5001], ["9" * 401, 0.5], [1e308, 1e308], [1e308, 1e308, -1e308]]
         con = sqlite3.connect(":memory:")
         self.addCleanup(con.close)  # an unclosed connection warns on stderr in a later test
         con.execute("create table t (g, v)")

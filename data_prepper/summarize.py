@@ -93,37 +93,57 @@ class ExactSum:
     """sum() for integer totals that do not fit int64 partway. Whole numbers add exactly in Python.
 
     A result outside int64 comes back as its digits in text, as SQLite cannot hold it; read_sum() turns
-    that back into an int. Values are read close to the way sum() reads them: whole-number text adds
-    exactly; other text adds its numeric prefix (0.0 if none) and makes the result a float, as does a
-    float. Unlike sum(), whole-number text past int64 stays exact."""
+    that back into an int. Values are read the way sum() reads them: whole-number text adds as a whole
+    number; other text, and any blob, adds its numeric prefix (0.0 if none) and makes the result a float,
+    as does a float. Two differences, both only once a value is past int64 or a float is involved:
+    whole-number text past int64 stays exact (sum() rounds it to a float), and floats add exactly then
+    round once (sum() adds with compensation, so the last bit can differ)."""
 
     def __init__(self):
-        self.whole, self.other, self.any, self.floats = 0, 0.0, False, False
+        self.whole, self.any, self.floats = 0, False, False
+        self.partials, self.plain, self.past_range = [], 0.0, False  # exact float sum, plain float sum
 
     def step(self, v):
         if v is None:
             return
         self.any = True
-        if isinstance(v, bytes):
-            v = v.decode("utf-8", "replace")
-        if isinstance(v, str):
+        if isinstance(v, bytes):  # sum() reads a blob as a float, whatever it holds
+            m = PREFIX_RE.match(v.decode("utf-8", "replace"))
+            v = float(m.group(1)) if m else 0.0
+        elif isinstance(v, str):
+            m = PREFIX_RE.match(v)
             if WHOLE_RE.fullmatch(v):
-                v = int(v)
+                try:
+                    v = int(v)
+                except ValueError:  # more digits than Python will turn into an int
+                    v = float(m.group(1))
             else:
-                m = PREFIX_RE.match(v)
                 v = float(m.group(1)) if m else 0.0
         if isinstance(v, int):
             self.whole += v
             return
-        self.other += v
         self.floats = True
+        self.plain += v
+        if not self.past_range:
+            add_exact(self.partials, v)
+            self.past_range = not math.isfinite(self.partials[-1])
 
     def finalize(self):
         if not self.any:
             return None
-        if self.floats:
-            return self.whole + self.other
-        return self.whole if INT64_MIN <= self.whole <= INT64_MAX else str(self.whole)
+        if not self.floats:
+            return self.whole if INT64_MIN <= self.whole <= INT64_MAX else str(self.whole)
+        try:
+            hi = float(self.whole)
+        except OverflowError:
+            hi = math.inf if self.whole > 0 else -math.inf
+        if self.past_range or not math.isfinite(hi):
+            # an inf, a nan, or a sum past the float range on the way: sum() gives inf or NULL too
+            return self.plain + hi
+        try:
+            return math.fsum(self.partials + [hi, float(self.whole - int(hi))])
+        except OverflowError:
+            return self.plain + hi
 
 
 def read_sum(v):
