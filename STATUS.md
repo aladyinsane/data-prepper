@@ -13,8 +13,8 @@ Current state only. Git history records what happened.
 
 Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step. Lauren OK'd the steps and the chunks' judgment calls on 2026-12-06.
 1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
-2. [022](chunks/022-run-url-flag.md) `run --url [--month]` ([PR #34](https://github.com/aladyinsane/data-prepper/pull/34), ready to merge; fresh qa-peer passed after four fix rounds). Produces the flag and selftest cover. Check: `python -m data_prepper selftest` prints PASS for the URL part.
-3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
+2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
+3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns (building, worktree `nppes-zip`). Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
 4. [024](chunks/024-nppes-from-link.md) NPPES from its link. Asks you first (file, link, size). Check: the Handoff's rows, SHA-256 and run time.
 5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link. Asks you first. Check: SHA-256 against daita's record and rows against a daita-copy run.
 
