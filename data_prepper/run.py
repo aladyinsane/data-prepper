@@ -129,7 +129,15 @@ def execute_url(dataset_folder, url, month=None, data_home=DATA_HOME, runs_root=
     how = "downloaded" if downloaded else "already there, reused"
     print(f"download: {path} ({rec['bytes']:,} bytes, {how})")
     _only_the_download(folder, before=False, name=path.name)
-    return execute(dataset_folder, folder, runs_root)
+    # Every table must read the downloaded file and nothing else: a path with .. or a full path,
+    # or a pattern that also matches download.json, stops here, before the run folder is made.
+    target = path.resolve()
+    for table in config.tables.values():
+        for found, _member in load.find_files(table, folder):
+            if found.resolve() != target:
+                raise ConfigError(f"--url: table {table.name} would read {found}, not the downloaded {path.name}; "
+                                  "its source.path must match only that file")
+    return execute(dataset_folder, folder, runs_root, expect=(path.name, rec["sha256"]))
 
 
 def _only_the_download(folder, before, name=None):
@@ -157,8 +165,22 @@ def _only_the_download(folder, before, name=None):
                           "the run would read them too. Use an empty month folder, or --data-root")
 
 
-def execute(dataset_folder, data_root=None, runs_root="runs"):
-    """Run every stage. Returns (exit code, Run or None). Prints one line per stage."""
+def _check_read_only(load_body, expect):
+    """--url: stop if load read any file but the downloaded one (same name and SHA-256)."""
+    name, sha = expect
+    for tname, t in load_body["tables"].items():
+        for f in t["files"]:
+            if f["file"] != name or f["sha256"] != sha:
+                e = ConfigError(f"--url: table {tname} read {f['file']} (SHA-256 {f['sha256'][:12]}...), "
+                                f"not the downloaded {name} ({sha[:12]}...)")
+                e.partial = load_body
+                raise e
+
+
+def execute(dataset_folder, data_root=None, runs_root="runs", expect=None):
+    """Run every stage. Returns (exit code, Run or None). Prints one line per stage.
+
+    expect: (file name, SHA-256) from --url. After load, every file a table read must be that file."""
     config = load_config(dataset_folder)
     data_root = Path(data_root) if data_root else Path(dataset_folder)
     if not data_root.is_dir():
@@ -173,6 +195,8 @@ def execute(dataset_folder, data_root=None, runs_root="runs"):
             started = utc_now()
             try:
                 body = fn(run, con, config, data_root)
+                if number == 1 and expect is not None:
+                    _check_read_only(body, expect)
             except ConfigError as e:
                 write_error_report(run, con, number, stage, started, e)
                 raise

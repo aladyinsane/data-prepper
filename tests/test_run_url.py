@@ -157,6 +157,57 @@ class RunUrl(Case):
         self.assertFalse(self.runs.exists())
         self.assertEqual((month / "other.csv.part").read_bytes(), b"a,b\r\n9,cut")
 
+    def _table(self, path):
+        return config({"t1": {"source": src(path), "columns": {"a": {"type": "integer"}, "b": {"type": "text"}}}})
+
+    def test_path_outside_the_month_folder_stops_before_the_run(self):
+        old = self.home / "t" / "2025-12"
+        old.mkdir(parents=True)
+        (old / "old.csv").write_bytes(b"a,b\r\n8,old\r\n")
+        for path in ("../2025-12/*.csv", str(old / "old.csv"), "../2025-12/old.csv"):
+            with self.subTest(path=path):
+                self.write_config(self._table(path))
+                code, _, err = self.url_run("--month", "2026-01")
+                self.assertEqual(code, 2)
+                self.assertEqual(len(err.strip().splitlines()), 1, err)
+                self.assertIn("would read", err)
+                self.assertFalse(self.runs.exists())
+
+    def test_pattern_that_also_matches_download_json_stops_before_the_run(self):
+        for header in (True, False):
+            with self.subTest(header=header):
+                self.write_config(config({"t1": {"source": src("*", header=header),
+                                                 "columns": {"a": {"type": "text"}, "b": {"type": "text"}}}}))
+                code, _, err = self.url_run("--month", "2026-01")
+                self.assertEqual(code, 2)
+                self.assertIn("download.json", err)
+                self.assertFalse(self.runs.exists())
+
+    def test_file_swapped_in_after_the_checks_stops_after_load(self):
+        # A file that appears between the folder checks and load: load reads it, the SHA-256 check stops the run.
+        from data_prepper import load
+
+        real = load.find_files
+        calls = []
+
+        def find(table, root):
+            calls.append(root)
+            found = real(table, root)
+            if len(calls) == 2:  # the load stage's own call
+                other = self.root / "other.csv"
+                other.write_bytes(b"a,b\r\n7,swapped\r\n")
+                return [(other, None)]
+            return found
+
+        with mock.patch.object(load, "find_files", side_effect=find):
+            code, _, err = self.url_run("--month", "2026-01")
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("not the downloaded data.csv", err)
+        rep = self.report()
+        self.assertIn("not the downloaded", rep["error"])
+        self.assertEqual(sorted(p.name for p in (self.latest_run() / "reports").iterdir()), ["01-load.json"])
+
     def test_month_with_a_final_line_break_stops(self):
         code, _, err = self.url_run("--month", "2026-01\n")
         self.assertEqual(code, 2)
