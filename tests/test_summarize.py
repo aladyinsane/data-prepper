@@ -119,6 +119,43 @@ class BuiltIn(SummarizeCase):
         self.assertEqual(cols["day"], {"count": 5, "nulls": 2, "distinct": 5, "min": "2023-01-01", "max": "2023-03-05"})
         self.assertEqual(cols["county"]["nulls"], 2)
 
+    def test_profile_level_full_is_the_default(self):
+        self.make([by_county()])
+        self.ok()
+        self.assertEqual(self.report()["profile"], "full")
+
+    def test_profile_basic_has_no_distinct_and_the_same_other_values(self):
+        self.make([by_county()], {"profile": "full"})
+        self.ok()
+        full = self.report()["profiles"]["visits"]
+        self.make([by_county()], {"profile": "basic"})
+        self.ok()
+        r = self.report()
+        self.assertEqual(r["profile"], "basic")
+        basic = r["profiles"]["visits"]
+        self.assertEqual((basic["table_read"], basic["rows"]), ("model_visits", 7))
+        self.assertEqual(list(basic["columns"]), list(full["columns"]))
+        for c, v in full["columns"].items():
+            with self.subTest(column=c):
+                self.assertEqual(basic["columns"][c], {k: x for k, x in v.items() if k != "distinct"})
+        self.assertEqual(list(basic["columns"]["n"]), ["count", "nulls", "min", "max"])
+
+    def test_profile_off_writes_no_profile_and_the_same_summaries(self):
+        self.make([by_county()])
+        self.ok()
+        before = self.report()["summaries"]
+        self.make([by_county()], {"profile": "off"})
+        self.ok()
+        r = self.report()
+        self.assertEqual((r["profile"], r["profiles"]), ("off", {}))
+        self.assertEqual(self.strip_seconds(r["summaries"]), self.strip_seconds(before))
+        self.assertEqual([c["status"] for c in r["summaries"][0]["checks"]], ["pass"] * 3)
+        self.assertEqual(self.rows("visits_by_county")[1], ["", "2", "3.0", "5"])
+
+    @staticmethod
+    def strip_seconds(summaries):
+        return [{k: v for k, v in s.items() if k != "seconds"} for s in summaries]
+
     def test_failed_check_writes_the_report_and_exits_1(self):
         self.make([by_county()])
         with mock.patch.object(summarize, "close_enough", return_value=False):

@@ -42,6 +42,14 @@ class GoodConfig(Case):
         self.write_config(cfg)
         self.assertEqual(load_config(self.folder).tables["visits"].source.header, "skip")
 
+    def test_profile_levels_accepted(self):
+        self.write_config(GOOD)
+        self.assertEqual(load_config(self.folder).profile, "full")  # the default
+        for value in ("full", "basic", "off"):
+            with self.subTest(value=value):
+                self.write_config(dict(GOOD, profile=value))
+                self.assertEqual(load_config(self.folder).profile, value)
+
     def test_later_sections_accepted(self):
         cfg = dict(GOOD, model={}, merge=[], summarize=[])
         self.write_config(cfg)
@@ -85,6 +93,13 @@ class BadConfig(Case):
             with self.subTest(value=value):
                 self.mutate(lambda c: c["tables"]["visits"]["source"].update(header=value))
                 self.assert_exit2_one_line("tables.visits.source.header")
+
+    def test_profile_other_values(self):
+        # only the three strings, case sensitive; a boolean is not a level
+        for value in ("Full", "BASIC", "off ", "", "none", None, True, False, 0, 1, [], {}):
+            with self.subTest(value=value):
+                self.mutate(lambda c: c.update(profile=value))
+                self.assert_exit2_one_line("profile")
 
     def test_wrong_type_column_type(self):
         self.mutate(lambda c: c["tables"]["visits"]["columns"]["paid"].update(type="int"))
