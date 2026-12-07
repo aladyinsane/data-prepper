@@ -321,6 +321,15 @@ class Download(unittest.TestCase):
         self.assertFalse((self.folder / "data.zip").exists())
         self.assertFalse((self.folder / "download.json").exists())
 
+    def test_file_with_only_a_record_part_names_it(self):
+        self.folder.mkdir(parents=True)
+        (self.folder / "data.zip").write_bytes(DATA)
+        (self.folder / "download.json.part").write_text("{}", encoding="utf-8")
+        before = self.files()
+        msg = self.stops(self.serve("/data.zip"))
+        self.assertIn("download.json.part is there", msg)
+        self.assertEqual(self.files(), before)
+
     def test_record_rename_failing_puts_the_file_back_to_part(self):
         url = self.serve("/data.zip")
         real = download.os.rename

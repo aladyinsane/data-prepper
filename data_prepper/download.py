@@ -102,7 +102,10 @@ def _reuse(url, folder, name, size, last_modified, rec):
     """The file is there. Return the record if it may be reused, else stop."""
     target = folder / name
     if rec is None:
-        raise DownloadError(f"download: {target} is already there with no {RECORD}; not touching it")
+        hint = ""
+        if (folder / (RECORD + ".part")).exists():
+            hint = f" ({RECORD}.part is there: an earlier download was cut off while finishing; check both, then delete them by hand)"
+        raise DownloadError(f"download: {target} is already there with no {RECORD}; not touching it{hint}")
     if rec.get("url") != url or rec.get("file") != name:
         raise DownloadError(f"download: {folder / RECORD} records another link or file; not touching {target}")
     if rec.get("bytes") != size or rec.get("last_modified") != last_modified:
