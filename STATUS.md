@@ -6,7 +6,6 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- Review and merge [PR #24](https://github.com/aladyinsane/data-prepper/pull/24): 015, a `"profile"` setting (`"full"`, `"basic"`, `"off"`). NPPES summarize 905 s to 100 s. A fresh qa-peer passed it with nits. After the merge: delete the branch and the worktree `C:\dev\data-prepper-wt\summarize-profile`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
@@ -28,6 +27,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- [015](chunks/015-summarize-profile.md): a `"profile"` setting, `"full"` (default), `"basic"` (no distinct) or `"off"`. [PR #24](https://github.com/aladyinsane/data-prepper/pull/24) merged 2026-12-06 after a fresh qa-peer pass. NPPES uses `"basic"`: summarize 905 s to 100 s, whole run 1,975 s to 1,167 s, every check passes.
 - [014](chunks/014-load-header-skip.md): `"header": "skip"` passes over line 1 without matching names; a header past line 1 is refused (exit 2). [PR #23](https://github.com/aladyinsane/data-prepper/pull/23) merged 2026-12-06 after two fresh qa-peer checks (one fix round). NPPES: load 9,891,116 and 866,962 rows, equal to the line count minus the header; 0 clean rejects.
 - [011](chunks/011-nppes-by-config.md): NPPES by config only, [PR #21](https://github.com/aladyinsane/data-prepper/pull/21) merged 2026-11-29. All five stages with no package change: 11.8 GB source, 9,891,116 rows, 330 columns, about 35 min, `work.db` 18.8 GB (1.6x source). Summary keeps the 360,013 deactivated NPIs (Lauren, 2026-11-29).
 - [013](chunks/013-summarize-fixes.md): summarize sums check against the sum of absolute values, selftest labels each part by stage, float path in selftest. [PR #20](https://github.com/aladyinsane/data-prepper/pull/20) merged 2026-11-29 after four fresh qa-peer rounds.
