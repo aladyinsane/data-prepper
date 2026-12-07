@@ -86,6 +86,19 @@ def failed_errors(report):
     return bad
 
 
+def write_error_report(run, con, number, stage, started, e):
+    """A stage stopped with exit 2 after the run folder was made: write its report with the error,
+    and whatever the stage had done (e.partial), so work.db is not left without one."""
+    body = dict(getattr(e, "partial", None) or {})
+    body["error"] = str(e)
+    try:
+        con.commit()
+        run.write_report(number, stage, started, body)
+    except (OSError, sqlite3.Error):
+        return  # the stage's own error is the one to show
+    print(f"{stage}: report with the error written to {run.reports_dir / f'{number:02d}-{stage}.json'}")
+
+
 def execute(dataset_folder, data_root=None, runs_root="runs"):
     """Run every stage. Returns (exit code, Run or None). Prints one line per stage."""
     config = load_config(dataset_folder)
@@ -100,7 +113,11 @@ def execute(dataset_folder, data_root=None, runs_root="runs"):
     try:
         for number, stage, fn in STAGES:
             started = utc_now()
-            body = fn(run, con, config, data_root)
+            try:
+                body = fn(run, con, config, data_root)
+            except ConfigError as e:
+                write_error_report(run, con, number, stage, started, e)
+                raise
             con.commit()
             report = run.write_report(number, stage, started, body)
             bad = failed_errors(report)

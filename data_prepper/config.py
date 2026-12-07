@@ -223,8 +223,18 @@ def main_verb(statement):
     return "with"
 
 
+def inside_folder(folder, listed, where, what):
+    """A rule or SQL file must be inside the dataset folder: no absolute path, no drive, and no .. out of it."""
+    if Path(listed).anchor:
+        raise ConfigError(f"{where}: {what} {listed!r} must be a path inside the dataset folder, not an absolute path")
+    base = Path(folder).resolve()
+    if not (base / listed).resolve().is_relative_to(base):
+        raise ConfigError(f"{where}: {what} {listed!r} is outside the dataset folder")
+
+
 def read_rule(folder, listed, where):
     """Read one rule file. Raises ConfigError (one line, naming the file) when it is not a valid rule."""
+    inside_folder(folder, listed, where, "rule file")
     path = Path(folder) / listed
 
     def fail(problem):
@@ -265,6 +275,7 @@ def read_rule(folder, listed, where):
 
 def read_summary_sql(folder, listed, where):
     """Read a summary's SQL file: exactly one select. Raises ConfigError (one line, naming the file)."""
+    inside_folder(folder, listed, where, "sql file")
     path = Path(folder) / listed
 
     def fail(problem):

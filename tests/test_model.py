@@ -462,14 +462,16 @@ class HcrisRules(Case):
             {"RPT_REC_NUM": "1", "FY_BGN_DT": "01/01/2023", "FY_END_DT": "12/31/2023"},  # fine
             {"RPT_REC_NUM": "2", "FY_BGN_DT": "06/01/2023", "FY_END_DT": "06/01/2023"},  # same day: fails
             {"RPT_REC_NUM": "3", "FY_BGN_DT": "06/01/2023", "FY_END_DT": "05/31/2023"},  # reversed: fails
-            {"RPT_REC_NUM": "4", "FY_BGN_DT": "06/01/2023", "FY_END_DT": ""},  # empty: not flagged
+            {"RPT_REC_NUM": "4", "FY_BGN_DT": "06/01/2023", "FY_END_DT": ""},  # empty end: fails
             {"RPT_REC_NUM": "5", "FY_BGN_DT": "12/31/2022", "FY_END_DT": "01/02/2023"},  # across a year: fine
+            {"RPT_REC_NUM": "6", "FY_BGN_DT": "", "FY_END_DT": "12/31/2023"},  # empty begin: fails
+            {"RPT_REC_NUM": "7", "FY_BGN_DT": "", "FY_END_DT": ""},  # both empty: fails
         ]
-        code, rules = self.run_hcris(rpt, [{"RPT_REC_NUM": str(i)} for i in range(1, 6)])
+        code, rules = self.run_hcris(rpt, [{"RPT_REC_NUM": str(i)} for i in range(1, 8)])
         self.assertEqual(code, 1)
         r = rules["020_fy_dates_in_order.sql"]
-        self.assertEqual((r["status"], r["rows_failing"]), ("fail", 2))
-        self.assertEqual(sorted(row["RPT_REC_NUM"] for row in r["sample"]), [2, 3])
+        self.assertEqual((r["status"], r["rows_failing"]), ("fail", 5))
+        self.assertEqual(sorted(row["RPT_REC_NUM"] for row in r["sample"]), [2, 3, 4, 6, 7])
         self.assertEqual(rules["010_nmrc_has_report.sql"]["status"], "pass")
 
 
@@ -525,6 +527,73 @@ class Scanner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             with self.assertRaises(ConfigError):
                 read_rule(d, "missing.sql", "x")
+
+
+
+class ErrorReport(ModelCase):
+    """A rule that cannot run stops with exit 2, after writing 03-model.json with the rules so far."""
+
+    def test_sql_error_writes_the_report_so_far(self):
+        self.make({"visits": ["a", "b", "c"]}, a=NEGATIVE_WARN, b=header("check", "error") + "select nope from visits;\n",
+                  c=NO_ROWS)
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn("model: report with the error written to", out)
+        rep = self.model_report()
+        self.assertEqual([(r["file"], r["status"]) for r in rep["rules"]], [("rules/a.sql", "fail"), ("rules/b.sql", "error")])
+        self.assertEqual(rep["rules"][0]["rows_failing"], 2)
+        self.assertIn("rules/b.sql", rep["error"])
+        self.assertIn("no such column", rep["error"])
+        self.assertEqual(rep["tables"]["visits"], {"rows_in": 5, "rows_out": 5})
+
+    def test_failed_transform_report_shows_the_table_as_it_was(self):
+        self.make({"visits": ["a", "b"]}, a=DROP_NEGATIVE, b=header("transform") + "select nope from visits;\n")
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        rep = self.model_report()
+        self.assertEqual([r["status"] for r in rep["rules"]], ["applied", "error"])
+        self.assertEqual(rep["tables"]["visits"], {"rows_in": 5, "rows_out": 3})
+        self.assertEqual(self.query("select count(*) from model_visits"), [(3,)])
+
+    def test_no_later_stage_report(self):
+        self.make({"visits": ["a"]}, a=header("check", "error") + "select nope from visits;\n")
+        self.run_cli()
+        reports = sorted(p.name for p in (self.latest_run() / "reports").iterdir())
+        self.assertEqual(reports, ["01-load.json", "02-clean.json", "03-model.json"])
+
+
+class RuleFileOutsideTheFolder(ModelCase):
+    def refused(self, listed, expect):
+        cfg = config({"visits": {"source": src("visits.csv"), "columns": COLS}}, model={"visits": [listed]})
+        self.write_config(cfg)
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
+        self.assertIn(expect, err)
+        self.assertFalse(self.runs.exists())
+
+    def test_dot_dot_out_of_the_folder_is_refused(self):
+        (self.root / "outside.sql").write_text(NO_ROWS, encoding="utf-8")
+        self.refused("../outside.sql", "outside the dataset folder")
+        self.refused("rules/../../outside.sql", "outside the dataset folder")
+
+    def test_absolute_path_is_refused_even_inside_the_folder(self):
+        p = self.write("rules/a.sql", NO_ROWS)
+        self.refused(str(p), "not an absolute path")
+        self.refused(p.as_posix(), "not an absolute path")
+
+    def test_root_or_drive_relative_path_is_refused(self):
+        self.refused("/rules/a.sql", "not an absolute path")
+        self.refused("\\rules\\a.sql", "not an absolute path")
+        self.refused("C:rules/a.sql", "not an absolute path")
+
+    def test_dot_dot_that_stays_inside_is_fine(self):
+        self.make({"visits": ["a"]}, a=NO_ROWS)
+        cfg = config({"visits": {"source": src("visits.csv"), "columns": COLS}}, model={"visits": ["rules/../rules/a.sql"]})
+        self.write_config(cfg)
+        code, out, err = self.run_cli()
+        self.assertEqual((code, err), (0, ""))
 
 
 if __name__ == "__main__":

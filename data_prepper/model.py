@@ -10,6 +10,9 @@ view with the plain table name that selects from it. Rules use the plain names.
 All rules run, the report is written, and only then does run.py stop the run if
 an error check failed. The one exception: after a failed error check on a table,
 later transforms on that table are skipped.
+
+A rule that cannot run (a SQL or data error) stops the stage with exit 2. The error
+carries the report so far, the failed rule last, and run.py writes it.
 """
 
 import math
@@ -118,6 +121,12 @@ def run_stage(run, con, config, data_root):
                 err = rule_error(rule, e)
                 if err is None:
                     raise
+                entry["status"] = "error"
+                entry["seconds"] = round(time.perf_counter() - t0, 2)
+                rules.append(entry)
+                for name in config.tables:
+                    tables[name]["rows_out"] = count_rows(con, "model_" + name)
+                err.partial = {"tables": tables, "rules": rules}
                 raise err from None
             entry["seconds"] = round(time.perf_counter() - t0, 2)
             rules.append(entry)
