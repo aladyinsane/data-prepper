@@ -12,10 +12,10 @@ Current state only. Git history records what happened.
 
 - Lauren, 2026-12-06: do these five in order, one chunk and one PR each, a fresh qa-peer before each merge.
 - Step 1 of 5, [016](chunks/016-quote-names.md): `q()` escapes `"` in every stage. [PR #25](https://github.com/aladyinsane/data-prepper/pull/25) open; a fresh qa-peer passed it, ready for Lauren to merge. Check: a model-rule column named `it"s` runs through summarize with exit 0.
-- Step 2 of 5, [017](chunks/017-summarize-sum-overflow.md), [PR #27](https://github.com/aladyinsane/data-prepper/pull/27) open; qa-peer passed with one should-fix (text values in the fallback), fixed; a fresh qa-peer rechecking the fix. Integer totals had the same bug and are included: summarize sums cannot overflow partway. Check: a test with [9e18, 9e18, -9e18] gives the right total or a clear refusal, not a crash.
-- Step 3 of 5, [018](chunks/018-load-header-tests.md), [PR #28](https://github.com/aladyinsane/data-prepper/pull/28) open; qa-peer passed with one should-fix (a subtest), fixed; a fresh qa-peer rechecking the fix: load tests for the 014 header refusal: `\r`-only line ends, a zip member, a bad second file. Check: three new tests pass.
-- Step 4 of 5, [019](chunks/019-model-stage-gaps.md), [PR #29](https://github.com/aladyinsane/data-prepper/pull/29) open, a fresh qa-peer checking: model stage. A partial `03-model.json` when a SQL error stops a rule (with the 006 "`work.db` with no report" gap), rule 020 and empty dates, refuse rule files outside the dataset folder. Check: a test for each.
-- Step 5 of 5, [020](chunks/020-merge-nits.md), building: merge nits from 009. `note` inside `on` is ignored, selftest's merge part covers the type check and multi-column keys, chunk 009 text on type mismatch corrected. Check: tests and selftest pass.
+- Step 2 of 5, [017](chunks/017-summarize-sum-overflow.md): summarize sums cannot overflow partway (integer totals too). [PR #27](https://github.com/aladyinsane/data-prepper/pull/27) open; qa-peer passed with fixes twice (text values in the fallback, then odd text read as SQLite does), both fixed; a fresh qa-peer checking the last fix.
+- Step 3 of 5, [018](chunks/018-load-header-tests.md): tests for the header refusal. [PR #28](https://github.com/aladyinsane/data-prepper/pull/28) open; qa-peer passed after one fix (a subtest), recheck passed. Ready for Lauren to merge.
+- Step 4 of 5, [019](chunks/019-model-stage-gaps.md): report on exit 2, rule 020 empty dates, rule paths inside the folder. [PR #29](https://github.com/aladyinsane/data-prepper/pull/29) open; qa-peer passed with one README fix, done. Ready for Lauren to merge.
+- Step 5 of 5, [020](chunks/020-merge-nits.md): merge nits. [PR #30](https://github.com/aladyinsane/data-prepper/pull/30) open, a fresh qa-peer checking.
 
 ## Ready
 
