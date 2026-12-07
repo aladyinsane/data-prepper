@@ -208,6 +208,53 @@ class SumsCheckScale(SummarizeCase):
             self.ok()
             self.assertEqual([c["status"] for c in self.report()["summaries"][0]["checks"]], ["pass", "pass"])
 
+    def _overflow_case(self, kind, values, cast=False):
+        # values are (county, value); the run must finish and both checks pass
+        text = "id,county,paid\n" + "".join(f"V{i},{c},{v}\n" for i, (c, v) in enumerate(values))
+        self.write("visits.csv", text)
+        cols = {"id": {"type": "text"}, "county": {"type": "text"}, "paid": {"type": kind}}
+        extra = {}
+        if cast:
+            self.write("rules/whole.sql", "-- kind: transform\n-- store the values as whole numbers\n"
+                       "select id, county, cast(paid as integer) as paid from visits;\n")
+            extra["model"] = {"visits": ["rules/whole.sql"]}
+        self.write_config(config({"visits": {"source": src("visits.csv"), "columns": cols}},
+                                 summarize=[{"table": "visits", "group_by": ["county"], "totals": ["paid"]}], **extra))
+        self.ok()
+        s = self.report()["summaries"][0]
+        self.assertEqual([c["status"] for c in s["checks"]], ["pass", "pass"])
+        return s["grand_totals"]["sum_paid"], self.rows("visits_by_county")[1:]
+
+    def test_number_column_of_whole_values_does_not_overflow_partway(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("number", [("a", big), ("a", big), ("a", -big)], cast=True)
+        self.assertEqual(total, 9e18)
+        self.assertEqual(rows, [["a", "3", "9e+18"]])
+
+    def test_integer_column_does_not_overflow_partway(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("a", big), ("a", -big)])
+        self.assertEqual(total, big)
+        self.assertEqual(rows, [["a", "3", str(big)]])
+
+    def test_integer_total_past_int64_is_exact(self):
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("a", big), ("b", 1)])
+        self.assertEqual(total, 2 * big + 1)
+        self.assertEqual(rows, [["a", "2", str(2 * big)], ["b", "1", "1"]])
+
+    def test_integer_groups_fit_but_the_whole_table_overflows_partway(self):
+        # each group sum fits; only the check's sum over the whole table overflows partway
+        big = 9 * 10 ** 18
+        total, rows = self._overflow_case("integer", [("a", big), ("b", big), ("c", -big)])
+        self.assertEqual(total, big)
+        self.assertEqual(rows, [["a", "1", str(big)], ["b", "1", str(big)], ["c", "1", str(-big)]])
+
+    def test_exact_sum_of_nothing_is_null(self):
+        agg = summarize.ExactSum()
+        agg.step(None)
+        self.assertIsNone(agg.finalize())
+
     def _selftest_with_stages(self, replace):
         import contextlib
         import io

@@ -23,6 +23,7 @@ DISK_ERRORS = {sqlite3.SQLITE_FULL, sqlite3.SQLITE_IOERR, sqlite3.SQLITE_CANTOPE
 FLOAT_TOLERANCE = 1e-9  # relative to the sum of absolute values; adding decimals in another order changes the last digits
 SQL_FN = {"avg": "avg({c})", "min": "min({c})", "max": "max({c})", "count": "count({c})",
           "count_distinct": "count(DISTINCT {c})"}
+INT64_MIN, INT64_MAX = -2 ** 63, 2 ** 63 - 1
 
 
 def q(name):
@@ -83,6 +84,51 @@ def add_exact(partials, x):
     partials[i:] = [x]
 
 
+class ExactSum:
+    """sum() for integer totals that do not fit int64 partway. Whole numbers add exactly in Python.
+
+    A result outside int64 comes back as its digits in text, as SQLite cannot hold it; read_sum() turns
+    that back into an int. Anything that is not a whole number is added the way sum() would read it."""
+
+    def __init__(self):
+        self.whole, self.other, self.any = 0, 0.0, False
+
+    def step(self, v):
+        if v is None:
+            return
+        self.any = True
+        if isinstance(v, int):
+            self.whole += v
+        else:
+            try:
+                self.other += float(v)
+            except (TypeError, ValueError):
+                pass
+
+    def finalize(self):
+        if not self.any:
+            return None
+        if self.other:
+            return self.whole + self.other
+        return self.whole if INT64_MIN <= self.whole <= INT64_MAX else str(self.whole)
+
+
+def read_sum(v):
+    return int(v) if isinstance(v, str) else v
+
+
+def is_overflow(e):
+    return isinstance(e, sqlite3.OperationalError) and "integer overflow" in str(e)
+
+
+def sum_sql(c, kind, exact):
+    """A number total adds as floats, so whole values a model stored cannot overflow partway.
+    An integer total uses sum(), and ExactSum when sum() overflowed."""
+    if kind != "integer":
+        return f"sum(CAST({q(c)} AS REAL))"
+    return f"{'dp_exact_sum' if exact else 'sum'}({q(c)})"
+
+
 def close_enough(a, b, kind, scale=None):
     """scale is the sum of the absolute values: rounding error follows it, not the net total (which can be near 0)."""
     if a is None or b is None:
@@ -102,9 +148,21 @@ def run_builtin(con, entry, source, path):
         if c.lower() not in have:
             raise ConfigError(f"summarize: {entry.name}: column {c!r} is not in {source}")
     t0 = time.perf_counter()
+    con.create_aggregate("dp_exact_sum", 1, ExactSum)
+    try:
+        written, total_rows, added = write_builtin(con, entry, source, path, exact=False)
+    except sqlite3.OperationalError as e:
+        if not is_overflow(e):
+            raise
+        written, total_rows, added = write_builtin(con, entry, source, path, exact=True)
+    return check_builtin(con, entry, source, written, total_rows, added, t0)
+
+
+def write_builtin(con, entry, source, path, exact):
+    """Stream the summary to its CSV, adding up rows and totals on the way."""
     groups = ", ".join(q(c) for c in entry.group_by)
     select = [groups, 'count(*) AS "rows"']
-    select += [f'sum({q(c)}) AS {q("sum_" + c)}' for c in entry.totals]
+    select += [sum_sql(c, entry.total_types[c], exact) + f' AS {q("sum_" + c)}' for c in entry.totals]
     select += [SQL_FN[fn].format(c=q(c)) + f" AS {q(fn + '_' + c)}" for c, fn in entry.aggregates]
     sql = f"SELECT {', '.join(select)} FROM {q(source)} GROUP BY {groups} ORDER BY {groups}"
     n_groups = len(entry.group_by)
@@ -122,7 +180,7 @@ def run_builtin(con, entry, source, path):
                 written += 1
                 total_rows += row[n_groups]
                 for i, c in enumerate(entry.totals):
-                    v = row[n_groups + 1 + i]
+                    v = read_sum(row[n_groups + 1 + i])
                     if v is not None:
                         a = added[c]
                         a[1] = True
@@ -132,7 +190,11 @@ def run_builtin(con, entry, source, path):
                             add_exact(a[0], v)
         finally:
             cur.close()  # an error must not leave the statement open, or work.db stays locked on Windows
+    return written, total_rows, added
 
+
+def check_builtin(con, entry, source, written, total_rows, added, t0):
+    """The checks for one built-in summary. Returns the report entry."""
     # The checks add the groups up in Python and compare with a plain query over the whole table.
     n_table = con.execute(f"SELECT count(*) FROM {q(source)}").fetchone()[0]
     checks = [check(f"{entry.name}: rows add up to the row count of {source}",
@@ -145,7 +207,13 @@ def run_builtin(con, entry, source, path):
         # The scale is only for number totals (integer totals are compared exactly). It is read as a float:
         # total() never raises on overflow, and abs() of the smallest 64-bit integer does, so the cast comes first.
         scale_sql = "NULL" if kind == "integer" else f"total(abs(CAST({q(c)} AS REAL)))"
-        plain, scale = con.execute(f"SELECT sum({q(c)}), {scale_sql} FROM {q(source)}").fetchone()
+        try:
+            plain, scale = con.execute(f"SELECT {sum_sql(c, kind, False)}, {scale_sql} FROM {q(source)}").fetchone()
+        except sqlite3.OperationalError as e:
+            if not is_overflow(e):
+                raise
+            plain, scale = con.execute(f"SELECT {sum_sql(c, kind, True)}, {scale_sql} FROM {q(source)}").fetchone()
+        plain = read_sum(plain)
         ok = close_enough(total, plain, kind, scale)
         grand["sum_" + c] = json_value(total)
         diff = None if total is None or plain is None else abs(total - plain)
