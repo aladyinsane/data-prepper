@@ -10,12 +10,14 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+015 Summarize: a cheaper profile. Plan, waiting on Lauren's OK and her pick of the option:
+1. Chunk file `chunks/015-summarize-profile.md`, then build in a worktree: a dataset setting `"profile"` with `"full"` (default, as now), `"basic"` (count, nulls, min, max; no distinct) or `"off"`. Check: unit tests pass and selftest passes.
+2. NPPES set to `"basic"` and a full run. Check: summarize seconds well under 905, all checks pass.
+3. Fresh qa-peer, then push and a PR. Check: the PR link and the qa-peer verdict.
 
 ## Ready
 
 - Load: unit tests for the 014 header refusal with `\r`-only line ends, a zip member, and a bad second file among several (all three work by qa-peer probe; from the 014 check). No chunk file yet.
-- Summarize: a cheaper profile (933 s of about 2,073 s on NPPES, a wide table; from 011; 905 s in the 014 run). Lauren: yes, a chunk, after the header option (2026-11-29). No chunk file yet.
 - Summarize: plain `sum()` over a number column that holds cast integers can overflow partway (made-up [9e18, 9e18, -9e18]; from 013, pre-existing). No chunk file yet.
 - Brief (Opus): a source link in, a prepared dataset out. Lauren, 2026-11-29: "I want to be able to provide a source link and data prepper does the rest." Adds a download step that saves to `C:\data\<dataset>\<yyyy-mm>\` before load. This changes `PROBLEM.md`, so the brief needs her OK before anything is built. 011 can go first; its numbers feed the brief.
 - Merge stage nits from the 009 check (no chunk file yet): a `note` key inside an `on` object is read as a column name (exit 2; chunk 006 says `note` is ignored anywhere); selftest's merge part skips the type check and multi-column keys, which matter for SQLite 3.45 on the remote desktop; chunk 009 says a type mismatch gives zero matches, but SQLite quietly coerces text `'01'` to integer `1` and matches (check 3 still stops it).
