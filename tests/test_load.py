@@ -48,6 +48,16 @@ class Load(Case):
         self.assertIn("['a', 'c']", err)
         self.assertIn("['a', 'b']", err)
 
+    def test_exit_2_after_the_run_folder_is_made_still_writes_a_report(self):
+        # the run folder and work.db exist by now; the report says what stopped the run
+        self.write("in.csv", "a,c\n1,2\n")
+        self.write_config(one_table(src("in.csv")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2)
+        self.assertIn("load: report with the error written to", out)
+        self.assertIn("header of in.csv does not match", self.report()["error"])
+        self.assertEqual(err.count("does not match"), 1)
+
     def test_header_order_matters(self):
         self.write("in.csv", "b,a\n1,2\n")
         self.write_config(one_table(src("in.csv")))

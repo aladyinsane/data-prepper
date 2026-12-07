@@ -522,6 +522,11 @@ class ConfigErrors(SummarizeCase):
     def test_sql_file_missing(self):
         self.bad([{"name": "m", "sql": "nope.sql"}], "not found")
 
+    def test_sql_file_outside_the_dataset_folder(self):
+        (self.root / "outside.sql").write_text("select 1 as x;", encoding="utf-8")
+        self.bad([{"name": "m", "sql": "../outside.sql"}], "outside the dataset folder")
+        self.bad([{"name": "m", "sql": str(self.root / "outside.sql")}], "not an absolute path")
+
     def test_sql_file_is_not_one_select(self):
         self.write("a.sql", "select 1; select 2;")
         self.bad([{"name": "m", "sql": "a.sql"}], "2 statements found")
