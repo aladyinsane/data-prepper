@@ -23,6 +23,7 @@ NOT_FILE_ENCODINGS = {"idna", "punycode", "unicode-escape", "raw-unicode-escape"
 
 # Sections that come after the tables and are all optional.
 LATER_SECTIONS = ("summarize",)
+PROFILE_LEVELS = ("full", "basic", "off")
 AGGREGATE_FNS = ("avg", "min", "max", "count", "count_distinct")
 NUMERIC_TYPES = ("integer", "number")
 STAGE_PREFIXES = ("raw_", "badrows_", "clean_", "reject_", "model_", "merged_")  # tables the stages make for each table
@@ -111,6 +112,7 @@ class Config:
     model: dict[str, list[Rule]] = field(default_factory=dict)  # table name -> rules, in the order listed
     merge: list[Join] = field(default_factory=list)
     summarize: list[Summary] = field(default_factory=list)
+    profile: str = "full"  # "full", "basic" (no distinct counts) or "off"
 
 
 def scan_rule_sql(text):
@@ -340,10 +342,13 @@ def load_config(folder):
             fail(where, "must be an object")
         return [(k, v) for k, v in obj.items() if not (k == "note" and isinstance(v, str))]
 
-    check_keys(raw, "", ["dataset", "tables"], ("model", "merge") + LATER_SECTIONS)
+    check_keys(raw, "", ["dataset", "tables"], ("model", "merge", "profile") + LATER_SECTIONS)
     dataset = raw["dataset"]
     if not isinstance(dataset, str) or not DATASET_RE.fullmatch(dataset):
         fail("dataset", "must be a name (letters, digits, underscore, hyphen)")
+    profile = raw.get("profile", "full")
+    if not isinstance(profile, str) or profile not in PROFILE_LEVELS:
+        fail("profile", 'must be "full", "basic" or "off"')
     for sec, kind in (("model", dict), ("merge", list), ("summarize", list)):
         if sec in raw and not isinstance(raw[sec], kind):
             fail(sec, f"must be {'an object' if kind is dict else 'a list'}")
@@ -565,4 +570,4 @@ def load_config(folder):
             fail(f"{where}.name", f"{entry.name!r} is used by another summary (names are not case sensitive)")
         names.add(entry.name.lower())
         summarize.append(entry)
-    return Config(dataset, folder, tables, model, merge, summarize)
+    return Config(dataset, folder, tables, model, merge, summarize, profile)

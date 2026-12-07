@@ -1,5 +1,8 @@
 """The summarize stage: write the grouped summaries a dataset asks for, and profile every column.
 
+The dataset's "profile" sets how much: "full" (count, nulls, distinct, min, max), "basic"
+(the same without distinct, the slow part on a wide table) or "off".
+
 A table name reads merged_<table> if the merge stage made it, otherwise model_<table>.
 Each summary is one CSV at out/<name>.csv, streamed from the query. A built-in summary
 (group_by, totals, aggregates) gets two checks that re-add its rows and sums a second way.
@@ -45,19 +48,23 @@ def sql_error(label, e):
     return ConfigError(f"summarize: {label}: SQL error: {e}")
 
 
-def profile_table(con, source):
-    """Count, nulls, distinct, min and max of every column except _file and _row, in one pass."""
+def profile_table(con, source, distinct=True):
+    """Count, nulls, distinct, min and max of every column except _file and _row, in one pass.
+    With distinct=False the distinct count is left out."""
     names = [c for c in table_columns(con, source) if c not in ("_file", "_row")]
     t0 = time.perf_counter()
     parts = ["count(*)"]
     for c in names:
-        parts += [f"count({q(c)})", f"count(DISTINCT {q(c)})", f"min({q(c)})", f"max({q(c)})"]
+        parts += [f"count({q(c)})"] + ([f"count(DISTINCT {q(c)})"] if distinct else []) + [f"min({q(c)})", f"max({q(c)})"]
     row = con.execute(f"SELECT {', '.join(parts)} FROM {q(source)}").fetchone()
-    rows, columns = row[0], {}
+    rows, columns, k = row[0], {}, 4 if distinct else 3
     for i, c in enumerate(names):
-        count, distinct, lo, hi = row[1 + 4 * i: 5 + 4 * i]
-        columns[c] = {"count": count, "nulls": rows - count, "distinct": distinct,
-                      "min": json_value(lo), "max": json_value(hi)}
+        vals = row[1 + k * i: 1 + k * (i + 1)]
+        count, lo, hi = vals[0], vals[-2], vals[-1]
+        columns[c] = {"count": count, "nulls": rows - count}
+        if distinct:
+            columns[c]["distinct"] = vals[1]
+        columns[c].update({"min": json_value(lo), "max": json_value(hi)})
     return {"table_read": source, "rows": rows, "columns": columns, "seconds": round(time.perf_counter() - t0, 2)}
 
 
@@ -180,8 +187,8 @@ def run_stage(run, con, config, data_root):
     profiles, summaries = {}, []
     try:
         for entry in config.summarize:
-            if entry.table is not None and entry.table not in profiles:
-                profiles[entry.table] = profile_table(con, source[entry.table])
+            if config.profile != "off" and entry.table is not None and entry.table not in profiles:
+                profiles[entry.table] = profile_table(con, source[entry.table], config.profile == "full")
         for entry in config.summarize:
             path = run.out_dir / f"{entry.name}.csv"
             if entry.sql is not None:
@@ -193,4 +200,4 @@ def run_stage(run, con, config, data_root):
         if err is None:
             raise
         raise err from None
-    return {"profiles": profiles, "summaries": summaries}
+    return {"profile": config.profile, "profiles": profiles, "summaries": summaries}
