@@ -6,16 +6,13 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- Merge [PR #31](https://github.com/aladyinsane/data-prepper/pull/31) (PROBLEM.md: downloading from a link). A fresh qa-peer passed it.
-- Merge [PR #32](https://github.com/aladyinsane/data-prepper/pull/32) (chunk files 021 to 025). A fresh qa-peer passed it after one fix round.
-- OK the source-link steps under In progress before step 1 starts. Judgment calls in the chunks: a `--data-home` flag (default `C:\data`) so tests stay out of `C:\data`; `selftest.py` may change too; reuse checks the server with a HEAD request; no `Content-Length` stops.
-- [024](chunks/024-nppes-from-link.md) question: if CMS now serves the December NPPES file, rows cannot equal 011. Default: check rows against a line count instead; if it is still November's, also check its SHA-256 against the zip in `C:\data\nppes\2026-11`.
+- [024](chunks/024-nppes-from-link.md) question, needed by step 4: if CMS now serves the December NPPES file, rows cannot equal 011. Default: check rows against a line count instead; if it is still November's, also check its SHA-256 against the zip in `C:\data\nppes\2026-11`.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step.
-1. [021](chunks/021-download-step.md) download step. Produces `download.py` and its tests. Check: `python -m unittest discover tests` passes; the PR touches only `download.py` under `data_prepper/`.
+Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step. Lauren OK'd the steps and the chunks' judgment calls on 2026-12-06.
+1. [021](chunks/021-download-step.md) download step (building, branch `feat/download-step`). Produces `download.py` and its tests. Check: `python -m unittest discover tests` passes; the PR touches only `download.py` under `data_prepper/`.
 2. [022](chunks/022-run-url-flag.md) `run --url [--month]`. Produces the flag and selftest cover. Check: `python -m data_prepper selftest` prints PASS for the URL part.
 3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Check: a run on `C:\data\nppes\2026-11` loads 9,891,116 and 866,962 rows.
 4. [024](chunks/024-nppes-from-link.md) NPPES from its link. Asks you first (file, link, size). Check: the Handoff's rows, SHA-256 and run time.
