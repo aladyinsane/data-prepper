@@ -100,7 +100,7 @@ def write_error_report(run, con, number, stage, started, e):
     print(f"{stage}: report with the error written to {run.reports_dir / f'{number:02d}-{stage}.json'}")
 
 
-MONTH_RE = re.compile(r"^[0-9]{4}-(0[1-9]|1[0-2])$")
+MONTH_RE = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")  # used with fullmatch
 DATA_HOME = "C:\\data"
 
 
@@ -118,13 +118,43 @@ def execute_url(dataset_folder, url, month=None, data_home=DATA_HOME, runs_root=
     config = load_config(dataset_folder)
     if month is None:
         month = this_month()
-    if not MONTH_RE.match(month):
+    if not MONTH_RE.fullmatch(month):
         raise ConfigError(f"--month {month!r}: expected yyyy-mm, for example 2026-11")
-    folder = Path(data_home) / config.dataset / month
+    if not str(data_home).strip():
+        raise ConfigError("--data-home is empty")
+    folder = Path(data_home).absolute() / config.dataset / month
+    # The run must read only the file this link brings. Anything else already in the folder stops it.
+    _only_the_download(folder, before=True)
     path, rec, downloaded = download.fetch(url, folder)
     how = "downloaded" if downloaded else "already there, reused"
     print(f"download: {path} ({rec['bytes']:,} bytes, {how})")
+    _only_the_download(folder, before=False, name=path.name)
     return execute(dataset_folder, folder, runs_root)
+
+
+def _only_the_download(folder, before, name=None):
+    """Stop if the month folder holds files a --url run did not bring.
+
+    Before the download: download.json, the file it names, and .part files may be there
+    (download.fetch decides about them). After it: only the file and download.json."""
+    if not folder.is_dir():
+        return
+    allowed = {download.RECORD}
+    if before:
+        try:
+            rec = json.loads((folder / download.RECORD).read_text(encoding="utf-8"))
+            if isinstance(rec, dict) and isinstance(rec.get("file"), str):
+                allowed.add(rec["file"])
+        except (OSError, ValueError):
+            pass  # no record, or one download.fetch will refuse
+    else:
+        allowed.add(name)
+    other = sorted(p.name for p in folder.iterdir()
+                   if p.name not in allowed and not (before and p.name.endswith(".part")))
+    if other:
+        shown = ", ".join(other[:3]) + (f" and {len(other) - 3} more" if len(other) > 3 else "")
+        raise ConfigError(f"--url: {folder} holds files this link did not bring ({shown}); "
+                          "the run would read them too. Use an empty month folder, or --data-root")
 
 
 def execute(dataset_folder, data_root=None, runs_root="runs"):

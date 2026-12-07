@@ -35,6 +35,8 @@
 
 Built on branch `feat/run-url`, code on `4510cf0`. 9 of 9 boxes met. Run on Python 3.14.6 and 3.12.15 (Windows 11, laptop). Not run on 3.13.
 
+**Fix round 1 (after the first qa-peer check: one blocker, two should-fix).** Blocker: `--url` also loaded files it did not download, if the month folder already held them (a hand-placed `x.csv` with path `*.csv` loaded two files). Now `run.py` checks the month folder before the download (only `download.json`, the file it names, and `.part` files may be there; anything else stops with no request) and after it (only the file and `download.json`; a `.part` from another link stops before the run). Should-fix: the month check uses `fullmatch`, so `2026-01` with a final line break stops; an empty `--data-home` stops, and the folder is made absolute, so the printed path says where a relative one went. README: the `.part` sentence no longer says nothing reads it. 5 new tests, all fail on `4510cf0` and pass now. 297 tests (also with `-W error::ResourceWarning`) and selftest pass on 3.14.6. `C:\data\nppes\2026-11` holds hand-placed files, so `--url --month 2026-11` would stop there by design.
+
 **Evidence, one per box** (`tests/test_run_url.py`, the 021 test server on 127.0.0.1, opener with no proxy, temp folders only)
 1. `test_downloads_into_the_month_folder_and_runs_all_stages`: exit 0, `data.csv` and `download.json` in `<temp>\home\t\2026-01`, five reports, 3 rows loaded.
 2. `test_default_month_is_this_month_on_the_local_clock` (`run.this_month` patched to `2031-07`) and `test_this_month_is_yyyy_mm`.
@@ -52,6 +54,6 @@ Built on branch `feat/run-url`, code on `4510cf0`. 9 of 9 boxes met. Run on Pyth
 - `--data-home` without `--url` is an error too, like `--month`, so a flag that would do nothing never passes silently.
 - The download line printed before the stages: `download: <path> (<bytes> bytes, downloaded)` or `(..., already there, reused)`.
 
-**Not checked:** a real CMS link (024, 025). Load itself still matches `*.part` if a config's `path` pattern is wide enough (for example `data*`); `--url` never runs after a failed download, and a later `--url` run renames or replaces the `.part`, so this only matters for a hand `--data-root` run on that folder. Not changed here (load is out of scope).
+**Not checked:** a real CMS link (024, 025). Load itself still matches `*.part` if a config's `path` pattern is wide enough; `--url` never runs on a folder holding one (fix round 1), so this only matters for a hand `--data-root` run. A machine proxy setting with no bypass for 127.0.0.1 would send selftest-free CLI requests to a local server through it; tests and selftest use an opener with no proxy. Load is out of scope here.
 
 **Where to pick up:** a fresh qa-peer checks this branch, then Lauren merges. Then step 3, chunk 023.

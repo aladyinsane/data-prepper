@@ -133,6 +133,52 @@ class RunUrl(Case):
         self.assertEqual(len(err.strip().splitlines()), 1, err)
         self.assertEqual({p.name: p.read_bytes() for p in month.iterdir()}, before)
 
+    def test_other_file_in_the_month_folder_stops_before_any_request(self):
+        self.write_config(config({"t1": {"source": src("*.csv"), "columns": {"a": {"type": "integer"}, "b": {"type": "text"}}}}))
+        month = self.home / "t" / "2026-05"
+        month.mkdir(parents=True)
+        (month / "x.csv").write_bytes(b"a,b\r\n9,hand placed\r\n")
+        code, _, err = self.url_run("--month", "2026-05")
+        self.assertEqual(code, 2)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertIn("x.csv", err)
+        self.assertEqual(self.server.seen, [])
+        self.assertEqual(sorted(p.name for p in month.iterdir()), ["x.csv"])
+        self.assertFalse(self.runs.exists())
+
+    def test_part_from_another_link_stops_after_the_download(self):
+        self.write_config(config({"t1": {"source": src("*"), "columns": {"a": {"type": "integer"}, "b": {"type": "text"}}}}))
+        month = self.home / "t" / "2026-06"
+        month.mkdir(parents=True)
+        (month / "other.csv.part").write_bytes(b"a,b\r\n9,cut")
+        code, _, err = self.url_run("--month", "2026-06")
+        self.assertEqual(code, 2)
+        self.assertIn("other.csv.part", err)
+        self.assertFalse(self.runs.exists())
+        self.assertEqual((month / "other.csv.part").read_bytes(), b"a,b\r\n9,cut")
+
+    def test_month_with_a_final_line_break_stops(self):
+        code, _, err = self.url_run("--month", "2026-01\n")
+        self.assertEqual(code, 2)
+        self.assertIn("expected yyyy-mm", err)
+        self.assertEqual(self.server.seen, [])
+
+    def test_empty_data_home_stops(self):
+        code, _, err = self.run_cli("--url", self.url, "--data-home", "", "--month", "2026-01")
+        self.assertEqual(code, 2)
+        self.assertIn("--data-home is empty", err)
+        self.assertEqual(self.server.seen, [])
+
+    def test_relative_data_home_is_shown_as_an_absolute_path(self):
+        import os
+
+        cwd = os.getcwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, cwd)
+        code, out, err = self.run_cli("--url", self.url, "--data-home", "rel", "--month", "2026-01")
+        self.assertEqual(code, 0, err)
+        self.assertIn(str((self.root / "rel" / "t" / "2026-01" / "data.csv").absolute()), out)
+
     def test_data_root_still_works_without_url(self):
         self.write("data.csv", CSV.decode())
         code, _, err = self.run_cli()
