@@ -30,7 +30,7 @@ A small Python package plus per-dataset config. Each project imports the package
 
 ## Done when
 
-- [ ] Given the link to the NPPES file, one command downloads it and runs it through all five stages.
+- [x] Given the link to the NPPES file, one command downloads it and runs it through all five stages.
 - [ ] HCRIS runs through all five stages from one command.
 - [ ] NPPES, a differently shaped dataset, runs through by adding only config and rule files, with no changes to shared code.
 - [ ] Every stage writes its row counts and check results.
