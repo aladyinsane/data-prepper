@@ -6,16 +6,13 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
+- Delete the run folders by hand: `%LOCALAPPDATA%\Temp\data-prepper-024` (39 GB) and `%LOCALAPPDATA%\Temp\data-prepper-025` (23 GB). Only scratch runs from 024 and 025; the guard hook stops Claude deleting outside the repo. The downloads in `C:\data\nppes\2026-12` and `C:\data\hcris\2026-12` stay.
+- PROBLEM.md's first Done when box (NPPES from its link) now holds ([024](chunks/024-nppes-from-link.md)). OK to tick it? PROBLEM.md changes only with your OK.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
 
-Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one PR and a fresh qa-peer per step. Lauren OK'd the steps and the chunks' judgment calls on 2026-12-06.
-1. [021](chunks/021-download-step.md) download step. Done: [PR #33](https://github.com/aladyinsane/data-prepper/pull/33) merged 2026-12-07.
-2. [022](chunks/022-run-url-flag.md) `run --url [--month]` Done: [PR #34](https://github.com/aladyinsane/data-prepper/pull/34) merged 2026-12-07.
-3. [023](chunks/023-nppes-zip-patterns.md) NPPES config reads the zip by patterns. Done: [PR #35](https://github.com/aladyinsane/data-prepper/pull/35) merged 2026-12-07 (qa-peer passed; merged by Claude with Lauren's overnight OK). The run on `C:\data\nppes\2026-11` loaded 9,891,116 and 866,962 rows in 1,184 s.
-4. [024](chunks/024-nppes-from-link.md) NPPES from its link ([PR #36](https://github.com/aladyinsane/data-prepper/pull/36), ready to merge; fresh qa-peer passed, nits fixed; Lauren OK'd both downloads 2026-12-07). Check: the Handoff's rows, SHA-256 and run time.
-5. [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link ([PR #37](https://github.com/aladyinsane/data-prepper/pull/37), ready to merge; fresh qa-peer passed the fix round). CMS changed the file on 5 Oct 2026: 963 reports replaced, so rows differ from daita's. Check: SHA-256 against daita's record and rows against a daita-copy run. Daita-copy baseline done 2026-12-07, exit 0: rpt 6,109, nmrc 19,574,053, alpha 3,778,351 rows; 336 s; reports in `%LOCALAPPDATA%\Temp\data-prepper-025\daita-runs\hcris\20261207T085127Z`.
+(none)
 
 ## Ready
 
@@ -28,6 +25,7 @@ Source link ([brief](docs/briefs/2026-12-06-source-link.md)). One worktree, one 
 
 ## Done
 
+- Source link ([brief](docs/briefs/2026-12-06-source-link.md)), 021 to 025 merged 2026-12-07 after fresh qa-peer checks: [021](chunks/021-download-step.md) download step ([PR #33](https://github.com/aladyinsane/data-prepper/pull/33)); [022](chunks/022-run-url-flag.md) `run --url [--month] [--data-home]` ([PR #34](https://github.com/aladyinsane/data-prepper/pull/34), four fix rounds); [023](chunks/023-nppes-zip-patterns.md) NPPES reads the monthly zip by patterns ([PR #35](https://github.com/aladyinsane/data-prepper/pull/35), merged by Claude with Lauren's overnight OK); [024](chunks/024-nppes-from-link.md) NPPES from its link: 65 s download, 1,256 s in all, rows and SHA-256 equal the hand-placed November zip ([PR #36](https://github.com/aladyinsane/data-prepper/pull/36)); [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link: 344 s; CMS replaced 963 reports on 5 Oct 2026, so nmrc +14,654 and alpha +7,581 rows against daita's copy ([PR #37](https://github.com/aladyinsane/data-prepper/pull/37)).
 - 016 to 020, merged 2026-12-06 after fresh qa-peer checks: [016](chunks/016-quote-names.md) `q()` escapes `"` ([PR #25](https://github.com/aladyinsane/data-prepper/pull/25)); [017](chunks/017-summarize-sum-overflow.md) summary sums cannot overflow partway, integer totals too ([PR #27](https://github.com/aladyinsane/data-prepper/pull/27), five rounds); [018](chunks/018-load-header-tests.md) header refusal tests ([PR #28](https://github.com/aladyinsane/data-prepper/pull/28)); [019](chunks/019-model-stage-gaps.md) report on exit 2, rule 020 empty dates, rule paths inside the folder ([PR #29](https://github.com/aladyinsane/data-prepper/pull/29)); [020](chunks/020-merge-nits.md) merge nits ([PR #30](https://github.com/aladyinsane/data-prepper/pull/30)).
 - [015](chunks/015-summarize-profile.md): a `"profile"` setting, `"full"` (default), `"basic"` (no distinct) or `"off"`. [PR #24](https://github.com/aladyinsane/data-prepper/pull/24) merged 2026-12-06 after a fresh qa-peer pass. NPPES uses `"basic"`: summarize 905 s to 100 s, whole run 1,975 s to 1,167 s, every check passes.
 - [014](chunks/014-load-header-skip.md): `"header": "skip"` passes over line 1 without matching names; a header past line 1 is refused (exit 2). [PR #23](https://github.com/aladyinsane/data-prepper/pull/23) merged 2026-12-06 after two fresh qa-peer checks (one fix round). NPPES: load 9,891,116 and 866,962 rows, equal to the line count minus the header; 0 clean rejects.
