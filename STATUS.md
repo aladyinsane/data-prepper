@@ -7,7 +7,7 @@ Current state only. Git history records what happened.
 ## Waiting on Lauren
 
 - Delete the run folders by hand: `%LOCALAPPDATA%\Temp\data-prepper-024` (39 GB) and `%LOCALAPPDATA%\Temp\data-prepper-025` (23 GB). Only scratch runs from 024 and 025; the guard hook stops Claude deleting outside the repo. The downloads in `C:\data\nppes\2026-12` and `C:\data\hcris\2026-12` stay.
-- PROBLEM.md's first Done when box (NPPES from its link) now holds ([024](chunks/024-nppes-from-link.md)). OK to tick it? PROBLEM.md changes only with your OK.
+- Merge [PR #38](https://github.com/aladyinsane/data-prepper/pull/38): ticks PROBLEM.md's first Done when box (NPPES from its link), as you OK'd.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
