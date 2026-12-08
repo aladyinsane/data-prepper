@@ -6,7 +6,6 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- Delete the run folders by hand: `%LOCALAPPDATA%\Temp\data-prepper-024` (39 GB) and `%LOCALAPPDATA%\Temp\data-prepper-025` (23 GB). Only scratch runs from 024 and 025; the guard hook stops Claude deleting outside the repo. The downloads in `C:\data\nppes\2026-12` and `C:\data\hcris\2026-12` stay.
 - Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
 
 ## In progress
@@ -24,6 +23,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- Lauren deleted the 024 and 025 run folders (62 GB) on 2026-12-08.
 - PROBLEM.md's first Done when box (NPPES from its link) ticked with Lauren's OK, merged 2026-12-08 after a fresh qa-peer check ([PR #38](https://github.com/aladyinsane/data-prepper/pull/38)).
 - Source link ([brief](docs/briefs/2026-12-06-source-link.md)), 021 to 025 merged 2026-12-07 after fresh qa-peer checks: [021](chunks/021-download-step.md) download step ([PR #33](https://github.com/aladyinsane/data-prepper/pull/33)); [022](chunks/022-run-url-flag.md) `run --url [--month] [--data-home]` ([PR #34](https://github.com/aladyinsane/data-prepper/pull/34), four fix rounds); [023](chunks/023-nppes-zip-patterns.md) NPPES reads the monthly zip by patterns ([PR #35](https://github.com/aladyinsane/data-prepper/pull/35), merged by Claude with Lauren's overnight OK); [024](chunks/024-nppes-from-link.md) NPPES from its link: 65 s download, 1,256 s in all, rows and SHA-256 equal the hand-placed November zip ([PR #36](https://github.com/aladyinsane/data-prepper/pull/36)); [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link: 344 s; CMS replaced 963 reports on 5 Oct 2026, so nmrc +14,654 and alpha +7,581 rows against daita's copy ([PR #37](https://github.com/aladyinsane/data-prepper/pull/37)).
 - 016 to 020, merged 2026-12-06 after fresh qa-peer checks: [016](chunks/016-quote-names.md) `q()` escapes `"` ([PR #25](https://github.com/aladyinsane/data-prepper/pull/25)); [017](chunks/017-summarize-sum-overflow.md) summary sums cannot overflow partway, integer totals too ([PR #27](https://github.com/aladyinsane/data-prepper/pull/27), five rounds); [018](chunks/018-load-header-tests.md) header refusal tests ([PR #28](https://github.com/aladyinsane/data-prepper/pull/28)); [019](chunks/019-model-stage-gaps.md) report on exit 2, rule 020 empty dates, rule paths inside the folder ([PR #29](https://github.com/aladyinsane/data-prepper/pull/29)); [020](chunks/020-merge-nits.md) merge nits ([PR #30](https://github.com/aladyinsane/data-prepper/pull/30)).
