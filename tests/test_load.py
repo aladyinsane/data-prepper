@@ -654,6 +654,21 @@ class LoadGaps(Case):
         self.write_config(one_table(src("in.csv")))
         self.assert_exit2_one_line("on line 3 (byte offset 12 in the file)")
 
+    def test_file_that_ends_partway_through_a_character(self):
+        self.write_bytes("in.csv", b"a,b\n1,\xe2\x82")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 2 (byte offset 6 in the file)")
+
+    def test_same_with_a_line_break_before_the_end(self):
+        self.write_bytes("in.csv", b"a,b\n12345,\xf0\x9f\x98")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 2 (byte offset 10 in the file)")
+
+    def test_utf8_sig_encoding_also_gives_the_position(self):
+        self.write_bytes("in.csv", b"a,b\n1,\xff\n")
+        self.write_config(one_table(src("in.csv", encoding="utf-8-sig")))
+        self.assert_exit2_one_line("is not valid utf-8-sig on line 2 (byte offset 6 in the file)")
+
     # 4. An empty file where the config says there is a header.
 
     def test_empty_file_with_a_header_says_it_is_empty(self):

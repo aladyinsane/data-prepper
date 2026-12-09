@@ -5,6 +5,7 @@ A row with the wrong number of fields goes to badrows_<table> instead.
 """
 
 import codecs
+import contextlib
 import csv
 import fnmatch
 import glob
@@ -77,7 +78,10 @@ def _bad_byte(open_raw, encoding):
 
     Reads the file again, a line at a time. Only for encodings that write a line break as the one
     byte 0x0A (UTF-8, cp1252, Latin-1 and the like); for others, such as UTF-16, returns None.
+    Error path only: a line is read whole, so a big file with no LF is read into memory at once.
     """
+    if codecs.lookup(encoding).name == "utf-8-sig":
+        encoding = "utf-8"  # its encoder writes a BOM first, but a BOM is valid UTF-8
     if "\n,a".encode(encoding) != b"\n,a":
         return None
     decoder = codecs.getincrementaldecoder(encoding)()
@@ -91,11 +95,19 @@ def _bad_byte(open_raw, encoding):
             except UnicodeDecodeError as e:
                 return line, offset - held + e.start
             offset += len(data)
+        held = len(decoder.getstate()[0])  # a character the file ends partway through
         try:
             decoder.decode(b"", final=True)
         except UnicodeDecodeError as e:
             return line, offset - held + e.start
     return None
+
+
+@contextlib.contextmanager
+def _open_member(path, member):
+    """A zip member as a binary stream, closing the member and the zip after."""
+    with zipfile.ZipFile(path) as z, z.open(member) as m:
+        yield m
 
 
 def _load_one(con, table, path, member, stats):
@@ -225,7 +237,7 @@ def _load_one(con, table, path, member, stats):
             with open(path, "rb") as raw:
                 run(raw)
     except UnicodeDecodeError as e:
-        where = _bad_byte(lambda: zipfile.ZipFile(path).open(member) if member else open(path, "rb"), table.source.encoding)
+        where = _bad_byte(lambda: _open_member(path, member) if member else open(path, "rb"), table.source.encoding)
         at_text = f" on line {where[0]} (byte offset {where[1]:,} in the file)" if where else ""
         raise ConfigError(
             f"table {table.name}: {label} is not valid {table.source.encoding}{at_text}: {e.reason}; "
