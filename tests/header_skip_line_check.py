@@ -11,7 +11,7 @@ import io
 import itertools
 import random
 
-alphabet = ['a', ',', '"', '\n', '\r', '\r\n', ' ', '﻿', ' ', '\x85']
+alphabet = ['a', ',', '"', '\n', '\r', '\r\n', ' ', '\ufeff', '\u2028', '\x85']
 modes = ({}, {"quoting": csv.QUOTE_NONE, "quotechar": None})  # load.py: quoting on, or "quoting": false
 encodings = ("utf-8", "utf-16", "latin-1")
 random.seed(1)
