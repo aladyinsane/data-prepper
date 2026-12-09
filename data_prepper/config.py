@@ -17,6 +17,9 @@ class ConfigError(Exception):
 
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DATASET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+# Device names Windows reserves, with or without an extension. Older Windows cannot make a folder or file
+# with one of these names (newer builds still refuse NUL), so a dataset or summary named one is refused.
+RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{n}" for d in ("COM", "LPT") for n in "123456789¹²³"}
 COLUMN_TYPES = ("text", "integer", "number", "date")
 # Text codecs that are not for files: they encode names or escape sequences, not characters.
 NOT_FILE_ENCODINGS = {"idna", "punycode", "unicode-escape", "raw-unicode-escape"}
@@ -357,6 +360,8 @@ def load_config(folder):
     dataset = raw["dataset"]
     if not isinstance(dataset, str) or not DATASET_RE.fullmatch(dataset):
         fail("dataset", "must be a name (letters, digits, underscore, hyphen)")
+    if dataset.upper() in RESERVED_NAMES:  # it names the run and download folders
+        fail("dataset", f"{dataset!r} is a device name Windows reserves; pick another name")
     profile = raw.get("profile", "full")
     if not isinstance(profile, str) or profile not in PROFILE_LEVELS:
         fail("profile", 'must be "full", "basic" or "off"')
@@ -533,6 +538,8 @@ def load_config(folder):
             fail(where, f"has sql, so it cannot also have {built_in[0]} (one kind or the other)")
         if "name" in sraw:
             check_str(sraw, "name", where, NAME_RE)
+            if sraw["name"].upper() in RESERVED_NAMES:  # it names out/<name>.csv
+                fail(f"{where}.name", f"{sraw['name']!r} is a device name Windows reserves; pick another name")
         if "sql" in sraw:
             if "name" not in sraw:
                 fail(f"{where}.name", "missing key (a sql summary needs a name)")

@@ -543,6 +543,11 @@ class ConfigErrors(SummarizeCase):
         self.bad([by_county(), by_county()], "used by another summary")
         self.bad([by_county(name="x"), by_county(name="X")], "used by another summary")
 
+    def test_summary_named_a_windows_device_is_refused(self):
+        self.bad([by_county(name="NUL")], "device name Windows reserves")
+        self.write("s.sql", "select 1 as x")
+        self.bad([{"name": "com1", "sql": "s.sql"}], "summarize[0].name")
+
     def test_two_output_columns_with_one_name(self):
         self.bad([by_county(totals=["n", "n"])], "two output columns")
 

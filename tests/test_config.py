@@ -126,6 +126,18 @@ class BadConfig(Case):
         self.mutate(lambda c: c.update(dataset="t\n"))
         self.assert_exit2_one_line("dataset")
 
+    def test_dataset_named_a_windows_device_is_refused(self):
+        for name in ("CON", "nul", "Com1", "LPT9", "aux"):
+            with self.subTest(name=name):
+                self.mutate(lambda c: c.update(dataset=name))
+                self.assert_exit2_one_line("device name Windows reserves")
+
+    def test_dataset_name_that_only_starts_like_a_device_is_fine(self):
+        for name in ("CONx", "nul_2", "COM10", "lpt-1"):
+            with self.subTest(name=name):
+                self.mutate(lambda c: c.update(dataset=name))
+                self.assertEqual(load_config(self.folder).dataset, name)
+
     def test_column_name_ending_in_a_line_break(self):
         self.mutate(lambda c: c["tables"]["visits"]["columns"].update({"x\n": {"type": "text"}}))
         self.assert_exit2_one_line("column name must be")

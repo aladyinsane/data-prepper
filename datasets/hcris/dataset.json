@@ -40,7 +40,7 @@
     "alpha": {
       "source": {"path": "HOSP10FY*.ZIP", "member": "HOSP10_*_alpha.csv", "delimiter": ",", "header": false, "encoding": "utf-8", "quoting": false},
       "columns": {
-        "RPT_REC_NUM":      {"type": "number", "required": true},
+        "RPT_REC_NUM":      {"type": "integer", "required": true},
         "WKSHT_CD":         {"type": "text", "required": true},
         "LINE_NUM":         {"type": "text", "required": true},
         "CLMN_NUM":         {"type": "text", "required": true},
