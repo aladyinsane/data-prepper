@@ -20,8 +20,8 @@ from .config import ConfigError
 BATCH = 50_000
 HASH_BLOCK = 1024 * 1024
 # A field longer than this means a stray quote. Stop instead of eating memory.
+# Set only while a file loads, then put back, so the rest of the process keeps its own limit.
 FIELD_LIMIT = 16 * 1024 * 1024
-csv.field_size_limit(FIELD_LIMIT)
 
 
 def sha256_of(path):
@@ -72,6 +72,32 @@ def _label(path, member):
     return f"{path.name}:{member}" if member else path.name
 
 
+def _bad_byte(open_raw, encoding):
+    """Line and byte offset in the file of the first byte that is not valid in encoding, or None.
+
+    Reads the file again, a line at a time. Only for encodings that write a line break as the one
+    byte 0x0A (UTF-8, cp1252, Latin-1 and the like); for others, such as UTF-16, returns None.
+    """
+    if "\n,a".encode(encoding) != b"\n,a":
+        return None
+    decoder = codecs.getincrementaldecoder(encoding)()
+    offset = 0
+    line = held = 0
+    with open_raw() as raw:
+        for line, data in enumerate(raw, 1):
+            held = len(decoder.getstate()[0])  # bytes of a character begun on an earlier line
+            try:
+                decoder.decode(data)
+            except UnicodeDecodeError as e:
+                return line, offset - held + e.start
+            offset += len(data)
+        try:
+            decoder.decode(b"", final=True)
+        except UnicodeDecodeError as e:
+            return line, offset - held + e.start
+    return None
+
+
 def _load_one(con, table, path, member, stats):
     """Stream one file (or one zip member) into the table. Updates stats."""
     cols = table.column_names
@@ -83,13 +109,26 @@ def _load_one(con, table, path, member, stats):
     quoting = {} if table.source.quoting else {"quoting": csv.QUOTE_NONE, "quotechar": None}
     # A UTF-8 byte order mark at the start of a file is dropped, not stored in the first value.
     encoding = table.source.encoding
-    if codecs.lookup(encoding).name == "utf-8":
+    is_utf8 = codecs.lookup(encoding).name in ("utf-8", "utf-8-sig")
+    if is_utf8:
         encoding = "utf-8-sig"
     at = {"reader": None}  # so a parse error can say which line of this file
+    last = [""]  # the last line read, so a stray quote on a last line with no line break shows
+
+    def lines(text):
+        for line in text:
+            last[0] = line
+            yield line
 
     def run(raw):
+        # A UTF-8 byte order mark in a file declared as another encoding would end up in the first value.
+        if not is_utf8 and raw.peek(3)[:3] == codecs.BOM_UTF8:
+            raise ConfigError(
+                f"table {table.name}: {label} starts with a UTF-8 byte order mark, but source.encoding is "
+                f"{table.source.encoding!r}; the file is probably UTF-8"
+            )
         with io.TextIOWrapper(raw, encoding=encoding, newline="") as text:
-            at["reader"] = csv.reader(text, delimiter=delim, **quoting)
+            at["reader"] = csv.reader(lines(text) if table.source.quoting else text, delimiter=delim, **quoting)
             _copy(at["reader"])
 
     def _copy(reader):
@@ -111,6 +150,8 @@ def _load_one(con, table, path, member, stats):
             head = next(reader, None)
             prev = reader.line_num
             head_lines = 1
+            if head is None:
+                raise ConfigError(f"table {table.name}: {label} is empty, but the config says it starts with a header")
             if head != cols:
                 raise ConfigError(
                     f"table {table.name}: header of {label} does not match the config: "
@@ -125,28 +166,35 @@ def _load_one(con, table, path, member, stats):
                 con.executemany(bad_sql, bad)
                 bad.clear()
 
-        for rec in reader:
-            start = prev + 1  # a quoted field can span lines; _row is where the row starts
-            prev = reader.line_num
-            if not rec and n == 1:  # in a one-column table a blank line is an empty value
-                rec = [""]
-            if not rec:  # a blank line: ignored at the end of the file, a bad row anywhere else
-                if not blank_n:
-                    blank_start = start
-                blank_n += 1
-                continue
-            for b in range(blank_start, blank_start + blank_n):
-                add_bad((label, b, 0, ""))
-            rows += blank_n + 1
-            stats["rows_read"] += blank_n + 1
-            blank_n = 0
-            if len(rec) == n:
-                good.append((start, label, *rec))
-                if len(good) >= BATCH:
-                    con.executemany(good_sql, good)
-                    good = []
-            else:
-                add_bad((label, start, len(rec), delim.join(rec)))
+        try:
+            for rec in reader:
+                start = prev + 1  # a quoted field can span lines; _row is where the row starts
+                prev = reader.line_num
+                if not rec and n == 1:  # in a one-column table a blank line is an empty value
+                    rec = [""]
+                if not rec:  # a blank line: ignored at the end of the file, a bad row anywhere else
+                    if not blank_n:
+                        blank_start = start
+                    blank_n += 1
+                    continue
+                for b in range(blank_start, blank_start + blank_n):
+                    add_bad((label, b, 0, ""))
+                rows += blank_n + 1
+                stats["rows_read"] += blank_n + 1
+                blank_n = 0
+                if len(rec) == n:
+                    good.append((start, label, *rec))
+                    if len(good) >= BATCH:
+                        con.executemany(good_sql, good)
+                        good = []
+                else:
+                    add_bad((label, start, len(rec), delim.join(rec)))
+        except csv.Error as e:
+            # Parsing gives up where the field limit is hit, which can be far below the quote that started it.
+            raise ConfigError(
+                f"table {table.name}: {label}: cannot parse the record that starts on line {prev + 1} "
+                f"(stopped near line {reader.line_num}): {e}"
+            ) from None
         if good:
             con.executemany(good_sql, good)
         if bad:
@@ -158,8 +206,14 @@ def _load_one(con, table, path, member, stats):
         # A stray quote on the last line swallows only the final line break, so the counts agree.
         if not diff and rec and any(v.endswith(("\n", "\r")) for v in rec):
             diff = 1
+        # With no line break at all after it, the reader cannot show the open quote. Read that line again
+        # with a line break added: an open quote takes the break into the value.
+        if (not diff and rec and table.source.quoting and last[0] and not last[0].endswith(("\n", "\r"))
+                and any(v.endswith("\n") for v in next(csv.reader([last[0] + "\n"], delimiter=delim), []))):
+            diff = 1
         stats["line_diff"] += diff
 
+    old_limit = csv.field_size_limit(FIELD_LIMIT)
     try:
         if member:
             with zipfile.ZipFile(path) as z:
@@ -171,16 +225,20 @@ def _load_one(con, table, path, member, stats):
             with open(path, "rb") as raw:
                 run(raw)
     except UnicodeDecodeError as e:
+        where = _bad_byte(lambda: zipfile.ZipFile(path).open(member) if member else open(path, "rb"), table.source.encoding)
+        at_text = f" on line {where[0]} (byte offset {where[1]:,} in the file)" if where else ""
         raise ConfigError(
-            f"table {table.name}: {label} is not valid {table.source.encoding}: {e.reason} at byte {e.start}; "
+            f"table {table.name}: {label} is not valid {table.source.encoding}{at_text}: {e.reason}; "
             "check source.encoding"
         ) from None
     except zipfile.BadZipFile as e:
         raise ConfigError(f"table {table.name}: {label}: the zip is damaged: {e}") from None
     except NotImplementedError as e:  # zipfile cannot read the member, e.g. Deflate64
         raise ConfigError(f"table {table.name}: {label}: cannot read this zip member: {e}") from None
-    except csv.Error as e:
+    except csv.Error as e:  # in the header; rows are caught in _copy
         raise ConfigError(f"table {table.name}: {label}: cannot parse near line {at['reader'].line_num}: {e}") from None
+    finally:
+        csv.field_size_limit(old_limit)
 
 
 def run_stage(run, con, config, data_root):
