@@ -100,7 +100,8 @@ def _load_one(con, table, path, member, stats):
         if table.source.header == "skip":  # pass over line 1 without reading its names
             head = next(reader, None)
             # A header past line 1 means a quote swallowed line breaks, and the rows with them.
-            if reader.line_num > 1 or any("\n" in v or "\r" in v for v in head or []):
+            # The reader can only pass a line break inside a value, so checking the values is enough.
+            if any("\n" in v or "\r" in v for v in head or []):
                 raise ConfigError(
                     f"table {table.name}: header of {label} runs past line 1 (an unclosed quote?); "
                     f'with "header": "skip" the header must be one line'

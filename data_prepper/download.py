@@ -26,15 +26,13 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .config import ConfigError
+from .config import RESERVED_NAMES, ConfigError
 
 BLOCK = 1024 * 1024
 TIMEOUT = 60  # seconds without data before giving up
 RECORD = "download.json"
 # Characters Windows does not allow in a file name.
 BAD_NAME_CHARS = set('<>:"/\\|?*') | {chr(c) for c in range(32)}
-# Device names Windows reserves, with or without an extension.
-RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{n}" for d in ("COM", "LPT") for n in "123456789¹²³"}
 
 # The opener every request goes through. Tests swap it for one with no proxy.
 OPENER = urllib.request.build_opener()
