@@ -6,7 +6,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- Clone the repo on the remote desktop (it is public now) and run `python -m data_prepper selftest`, then report the output. This is the first run on Python 3.13 and SQLite 3.45.3.
+(none)
 
 ## In progress
 
@@ -18,6 +18,7 @@ Current state only. Git history records what happened.
 
 ## Done
 
+- Remote-desktop selftest: all PASS on Python 3.13.2 and SQLite 3.45.3 (Lauren, 2026-12-09).
 - [027](chunks/027-load-gaps.md): the six load gaps left from 006 closed ([PR #40](https://github.com/aladyinsane/data-prepper/pull/40), merged 2026-12-08 after two fresh qa-peer checks, one fix round): stray quote on a last line with no line break fails the lines check; parse errors name the line the record starts on; bad bytes get line and file offset; empty file with a header says so; csv field limit set only while loading; a UTF-8 BOM under another encoding stops with exit 2. HCRIS load unchanged (same rows, 34 s).
 - [026](chunks/026-ready-cleanups.md): four small Ready items ([PR #39](https://github.com/aladyinsane/data-prepper/pull/39), merged 2026-12-08 after two fresh qa-peer checks): HCRIS `alpha.RPT_REC_NUM` integer (same rows as 025, 0 rejects); NPPES note on one monthly zip per folder; dataset and summary names that Windows reserves refused; `line_num > 1` dropped from the header-skip check.
 - Lauren deleted the 024 and 025 run folders (62 GB) on 2026-12-08.
