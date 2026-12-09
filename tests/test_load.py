@@ -250,16 +250,15 @@ class Load(Case):
         self.assert_exit2_one_line("is not a zip file")
 
     def test_parse_error_names_the_line_in_its_own_file(self):
-        import csv
-
         from data_prepper import load
 
-        csv.field_size_limit(1000)
-        self.addCleanup(csv.field_size_limit, load.FIELD_LIMIT)
+        old = load.FIELD_LIMIT
+        load.FIELD_LIMIT = 1000
+        self.addCleanup(setattr, load, "FIELD_LIMIT", old)
         self.write("p1.csv", "a,b\n" + "1,2\n" * 10)
         self.write("p2.csv", 'a,b\n1,2\n3,"' + "x" * 2000 + "\n")
         self.write_config(one_table(src("p*.csv")))
-        self.assert_exit2_one_line("p2.csv: cannot parse near line 3")
+        self.assert_exit2_one_line("p2.csv: cannot parse the record that starts on line 3")
 
     def test_tab_delimiter_and_encoding(self):
         p = self.folder / "in.tsv"
@@ -569,6 +568,172 @@ class HeaderSkip(Case):
         self.write_config(one_table(src("in.csv", header="skip")))
         self.assertEqual(self.run_cli()[0], 1)
         self.assertEqual(self.query("select _row from badrows_t1"), [(3,)])
+
+
+class LoadGaps(Case):
+    """Chunk 027: the load gaps left from 006."""
+
+    def assert_exit2_one_line(self, expect):
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 2, err)
+        self.assertEqual(len(err.strip().splitlines()), 1, err)
+        self.assertNotIn("Traceback", err)
+        self.assertIn(expect, err)
+        return err
+
+    def failed_checks(self):
+        return [(c["name"], c["count"]) for c in self.report()["checks"] if c["status"] == "fail"]
+
+    def write_bytes(self, rel, data):
+        (self.folder / rel).write_bytes(data)
+
+    # 1. A stray quote on a last line with no line break after it.
+
+    def test_stray_quote_on_a_last_line_with_no_line_break_fails_the_lines_check(self):
+        self.write("in.csv", 'a,b\n1,x\n2,"y')
+        self.write_config(one_table(src("in.csv")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 1, err)
+        self.assertEqual(self.failed_checks(), [("t1: lines in the files = rows read", 1)])
+
+    def test_same_in_a_zip_member_and_with_crlf_before_it(self):
+        self.write_zip("in.zip", {"m.csv": 'a,b\r\n1,x\r\n2,"y'})
+        self.write_config(one_table(src("in.zip")))
+        self.assertEqual(self.run_cli()[0], 1)
+        self.assertEqual(self.failed_checks(), [("t1: lines in the files = rows read", 1)])
+
+    def test_last_line_with_no_line_break_and_closed_quotes_passes(self):
+        for text in ('a,b\n1,x\n2,y', 'a,b\n1,x\n2,"y"', 'a,b\n1,x\n2,x"y', 'a,b\n1,x\n2,"a""b"'):
+            with self.subTest(text=text):
+                self.write("in.csv", text)
+                self.write_config(one_table(src("in.csv")))
+                code, out, err = self.run_cli()
+                self.assertEqual(code, 0, err)
+                self.assertEqual(self.report()["tables"]["t1"]["rows_loaded"], 2)
+
+    def test_quoting_false_keeps_a_last_line_quote_as_text(self):
+        self.write("in.csv", 'a,b\n1,x\n2,"y')
+        self.write_config(one_table(src("in.csv", quoting=False)))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(self.query("select b from raw_t1 order by _row"), [("x",), ('"y',)])
+
+    # 2. A parse error names the line the bad record starts on.
+
+    def test_parse_error_names_where_the_bad_record_starts(self):
+        from data_prepper import load
+
+        old = load.FIELD_LIMIT
+        load.FIELD_LIMIT = 1000
+        self.addCleanup(setattr, load, "FIELD_LIMIT", old)
+        self.write("in.csv", 'a,b\n1,2\n3,"x\n' + "4,4\n" * 600)
+        self.write_config(one_table(src("in.csv")))
+        err = self.assert_exit2_one_line("cannot parse the record that starts on line 3 (stopped near line ")
+        stopped = int(err.split("stopped near line ")[1].split(")")[0])
+        self.assertGreater(stopped, 200)  # the limit is hit far below the quote
+
+    # 3. A bad byte is placed by line and by offset in the file.
+
+    def test_bad_encoding_gives_line_and_file_offset(self):
+        self.write_bytes("in.csv", b"a,b\n1,2\n3,\xff\n")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("in.csv is not valid utf-8 on line 3 (byte offset 10 in the file)")
+
+    def test_bad_byte_far_into_the_file(self):
+        # past the first block the text reader decodes, where the old offset was wrong
+        self.write_bytes("in.csv", b"a,b\n" + b"1,2\n" * 5000 + b"3,\xe9t\xc3\n")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 5002 (byte offset 20,006 in the file)")
+
+    def test_bad_byte_in_a_zip_member(self):
+        self.write_zip("in.zip", {"m.csv": b"a,b\n1,2\n\xff,3\n"})
+        self.write_config(one_table(src("in.zip")))
+        self.assert_exit2_one_line("in.zip:m.csv is not valid utf-8 on line 3 (byte offset 8 in the file)")
+
+    def test_bad_byte_after_a_good_multibyte_character_on_an_earlier_line(self):
+        self.write_bytes("in.csv", "a,b\ncaf\u00e9,2\n".encode() + b"\x80,3\n")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 3 (byte offset 12 in the file)")
+
+    def test_file_that_ends_partway_through_a_character(self):
+        self.write_bytes("in.csv", b"a,b\n1,\xe2\x82")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 2 (byte offset 6 in the file)")
+
+    def test_same_with_a_line_break_before_the_end(self):
+        self.write_bytes("in.csv", b"a,b\n12345,\xf0\x9f\x98")
+        self.write_config(one_table(src("in.csv")))
+        self.assert_exit2_one_line("on line 2 (byte offset 10 in the file)")
+
+    def test_utf8_sig_encoding_also_gives_the_position(self):
+        self.write_bytes("in.csv", b"a,b\n1,\xff\n")
+        self.write_config(one_table(src("in.csv", encoding="utf-8-sig")))
+        self.assert_exit2_one_line("is not valid utf-8-sig on line 2 (byte offset 6 in the file)")
+
+    # 4. An empty file where the config says there is a header.
+
+    def test_empty_file_with_a_header_says_it_is_empty(self):
+        self.write("in.csv", "")
+        self.write_config(one_table(src("in.csv")))
+        err = self.assert_exit2_one_line("in.csv is empty, but the config says it starts with a header")
+        self.assertNotIn("None", err)
+
+    # 5. The field limit is raised only while a file loads.
+
+    def test_field_limit_is_put_back_after_loading(self):
+        import csv
+
+        before = csv.field_size_limit()
+        self.addCleanup(csv.field_size_limit, before)
+        csv.field_size_limit(1000)
+        self.write("in.csv", "a,b\n1," + "x" * 5000 + "\n")  # longer than the process's limit
+        self.write_config(one_table(src("in.csv")))
+        code, out, err = self.run_cli()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.query("select length(b) from raw_t1"), [(5000,)])
+        self.assertEqual(csv.field_size_limit(), 1000)
+
+    def test_field_limit_is_put_back_after_a_failed_load(self):
+        import csv
+
+        before = csv.field_size_limit()
+        self.addCleanup(csv.field_size_limit, before)
+        csv.field_size_limit(1000)
+        self.write_bytes("in.csv", b"a,b\n\xff,1\n")
+        self.write_config(one_table(src("in.csv")))
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertEqual(csv.field_size_limit(), 1000)
+
+    def test_importing_load_leaves_the_field_limit_alone(self):
+        import csv
+        import importlib
+
+        from data_prepper import load
+
+        before = csv.field_size_limit()
+        self.addCleanup(csv.field_size_limit, before)
+        csv.field_size_limit(1000)
+        importlib.reload(load)
+        self.assertEqual(csv.field_size_limit(), 1000)
+
+    # 6. A UTF-8 byte order mark in a file declared as another encoding.
+
+    def test_utf8_bom_with_another_encoding_is_refused(self):
+        for enc in ("cp1252", "latin-1"):
+            with self.subTest(enc=enc):
+                self.write_bytes("in.csv", b"\xef\xbb\xbfa,b\n1,2\n")
+                self.write_config(one_table(src("in.csv", encoding=enc)))
+                self.assert_exit2_one_line(f"in.csv starts with a UTF-8 byte order mark, but source.encoding is '{enc}'")
+
+    def test_utf8_bom_with_another_encoding_in_a_zip_member_and_no_header(self):
+        self.write_zip("in.zip", {"m.csv": b"\xef\xbb\xbf1,2\n"})
+        self.write_config(one_table(src("in.zip", header=False, encoding="cp1252")))
+        self.assert_exit2_one_line("byte order mark")
+
+    def test_cp1252_file_with_no_bom_still_loads(self):
+        self.write_bytes("in.csv", b"a,b\ncaf\xe9,2\n")
+        self.write_config(one_table(src("in.csv", encoding="cp1252")))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assertEqual(self.query("select a from raw_t1"), [("caf\u00e9",)])
 
 
 class SelfTest(Case):
