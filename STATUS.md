@@ -12,20 +12,16 @@ Current state only. Git history records what happened.
 
 Lauren, 2026-12-08: do every Ready item Claude can; Claude may review and merge PRs.
 
-1. [026](chunks/026-ready-cleanups.md): four small Ready items in one PR (HCRIS alpha `RPT_REC_NUM` integer, NPPES config note, Windows reserved names refused, header check simplified). Check: tests pass; an HCRIS run shows `alpha` `RPT_REC_NUM` as INTEGER with the same row counts as 025.
-2. [027](chunks/027-load-gaps.md): the six load gaps left from 006, one PR. Check: a test for each gap.
+1. [027](chunks/027-load-gaps.md): the six load gaps left from 006, one PR. Check: a test for each gap.
 
 ## Ready
 
-- HCRIS: `clean_alpha` and `model_alpha` store `RPT_REC_NUM` as REAL, while `nmrc` and `rpt` store it as INTEGER (025 qa-peer). Check the alpha column types in `datasets/hcris/dataset.json`. No chunk file yet.
-- NPPES config: two monthly zips in one `--data-root` folder both load and double every row, and weekly zips stay out only because CMS names them MMDDYY. Say both in the config note (023 qa-peer nits). `--url` runs are safe: one download per folder.
-- Config: a `dataset` name that Windows reserves (`CON`, `NUL`, `COM1`) is accepted and makes folders with that name. Refuse it in `config.py` (found by the 022 qa-peer; predates 022). No chunk file yet.
-- Load: in the `"header": "skip"` check, `reader.line_num > 1` may never change the result (the `any(...)` part catches every case the 018 qa-peer tried, with `,` and default quoting). Remove it or find a case for a test. No chunk file yet.
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 - Load gaps left from 006 (a later chunk; no chunk file yet). Lauren said on 2026-11-20 these can wait: a stray quote on the last line of a file with no final line break still passes; the parse-error line can be far below the quote that caused it; "at byte N" in the bad-encoding message is not a file offset; an empty file with a header reports "file has None"; `csv.field_size_limit` is set at import for the whole process; a UTF-8 BOM in a file declared as another encoding is stored in the first value. Details in the [006 Handoff](chunks/006-skeleton-and-load.md).
 
 ## Done
 
+- [026](chunks/026-ready-cleanups.md): four small Ready items ([PR #39](https://github.com/aladyinsane/data-prepper/pull/39), merged 2026-12-08 after two fresh qa-peer checks): HCRIS `alpha.RPT_REC_NUM` integer (same rows as 025, 0 rejects); NPPES note on one monthly zip per folder; dataset and summary names that Windows reserves refused; `line_num > 1` dropped from the header-skip check.
 - Lauren deleted the 024 and 025 run folders (62 GB) on 2026-12-08.
 - PROBLEM.md's first Done when box (NPPES from its link) ticked with Lauren's OK, merged 2026-12-08 after a fresh qa-peer check ([PR #38](https://github.com/aladyinsane/data-prepper/pull/38)).
 - Source link ([brief](docs/briefs/2026-12-06-source-link.md)), 021 to 025 merged 2026-12-07 after fresh qa-peer checks: [021](chunks/021-download-step.md) download step ([PR #33](https://github.com/aladyinsane/data-prepper/pull/33)); [022](chunks/022-run-url-flag.md) `run --url [--month] [--data-home]` ([PR #34](https://github.com/aladyinsane/data-prepper/pull/34), four fix rounds); [023](chunks/023-nppes-zip-patterns.md) NPPES reads the monthly zip by patterns ([PR #35](https://github.com/aladyinsane/data-prepper/pull/35), merged by Claude with Lauren's overnight OK); [024](chunks/024-nppes-from-link.md) NPPES from its link: 65 s download, 1,256 s in all, rows and SHA-256 equal the hand-placed November zip ([PR #36](https://github.com/aladyinsane/data-prepper/pull/36)); [025](chunks/025-hcris-from-link.md) HCRIS FY2023 from its link: 344 s; CMS replaced 963 reports on 5 Oct 2026, so nmrc +14,654 and alpha +7,581 rows against daita's copy ([PR #37](https://github.com/aladyinsane/data-prepper/pull/37)).
