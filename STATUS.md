@@ -10,17 +10,15 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-Lauren, 2026-12-08: do every Ready item Claude can; Claude may review and merge PRs.
-
-1. [027](chunks/027-load-gaps.md): the six load gaps left from 006, one PR. Check: a test for each gap.
+(none)
 
 ## Ready
 
 - [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
-- Load gaps left from 006 (a later chunk; no chunk file yet). Lauren said on 2026-11-20 these can wait: a stray quote on the last line of a file with no final line break still passes; the parse-error line can be far below the quote that caused it; "at byte N" in the bad-encoding message is not a file offset; an empty file with a header reports "file has None"; `csv.field_size_limit` is set at import for the whole process; a UTF-8 BOM in a file declared as another encoding is stored in the first value. Details in the [006 Handoff](chunks/006-skeleton-and-load.md).
 
 ## Done
 
+- [027](chunks/027-load-gaps.md): the six load gaps left from 006 closed ([PR #40](https://github.com/aladyinsane/data-prepper/pull/40), merged 2026-12-08 after two fresh qa-peer checks, one fix round): stray quote on a last line with no line break fails the lines check; parse errors name the line the record starts on; bad bytes get line and file offset; empty file with a header says so; csv field limit set only while loading; a UTF-8 BOM under another encoding stops with exit 2. HCRIS load unchanged (same rows, 34 s).
 - [026](chunks/026-ready-cleanups.md): four small Ready items ([PR #39](https://github.com/aladyinsane/data-prepper/pull/39), merged 2026-12-08 after two fresh qa-peer checks): HCRIS `alpha.RPT_REC_NUM` integer (same rows as 025, 0 rejects); NPPES note on one monthly zip per folder; dataset and summary names that Windows reserves refused; `line_num > 1` dropped from the header-skip check.
 - Lauren deleted the 024 and 025 run folders (62 GB) on 2026-12-08.
 - PROBLEM.md's first Done when box (NPPES from its link) ticked with Lauren's OK, merged 2026-12-08 after a fresh qa-peer check ([PR #38](https://github.com/aladyinsane/data-prepper/pull/38)).
