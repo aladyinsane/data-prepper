@@ -17,8 +17,8 @@ class ConfigError(Exception):
 
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 DATASET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-# Device names Windows reserves, with or without an extension. A folder or file with one of these names
-# cannot be made (or is made as a device), so a dataset or summary named one is refused.
+# Device names Windows reserves, with or without an extension. Older Windows cannot make a folder or file
+# with one of these names (newer builds still refuse NUL), so a dataset or summary named one is refused.
 RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {f"{d}{n}" for d in ("COM", "LPT") for n in "123456789¹²³"}
 COLUMN_TYPES = ("text", "integer", "number", "date")
 # Text codecs that are not for files: they encode names or escape sequences, not characters.
