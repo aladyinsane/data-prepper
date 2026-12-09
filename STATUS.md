@@ -10,7 +10,10 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+Lauren, 2026-12-08: do every Ready item Claude can; Claude may review and merge PRs.
+
+1. [026](chunks/026-ready-cleanups.md): four small Ready items in one PR (HCRIS alpha `RPT_REC_NUM` integer, NPPES config note, Windows reserved names refused, header check simplified). Check: tests pass; an HCRIS run shows `alpha` `RPT_REC_NUM` as INTEGER with the same row counts as 025.
+2. [027](chunks/027-load-gaps.md): the six load gaps left from 006, one PR. Check: a test for each gap.
 
 ## Ready
 
