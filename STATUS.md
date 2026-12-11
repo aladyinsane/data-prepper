@@ -10,7 +10,7 @@ Current state only. Git history records what happened.
 
 ## In progress
 
-(none)
+- Line endings: 26 CRLF files stored as LF plus `.gitattributes` ([PR #41](https://github.com/aladyinsane/data-prepper/pull/41), from `C:\dev\STATUS.md`'s line-endings work). Tests and selftest pass; a fresh qa-peer is checking it; then Lauren merges.
 
 ## Ready
 
