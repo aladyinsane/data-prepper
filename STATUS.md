@@ -6,11 +6,11 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-(none)
+- Merge [PR #41](https://github.com/aladyinsane/data-prepper/pull/41): 26 CRLF files stored as LF plus `.gitattributes` (from `C:\dev\STATUS.md`'s line-endings work). Tests and selftest pass; a fresh qa-peer passed it, line endings only, checked two ways.
 
 ## In progress
 
-- Line endings: 26 CRLF files stored as LF plus `.gitattributes` ([PR #41](https://github.com/aladyinsane/data-prepper/pull/41), from `C:\dev\STATUS.md`'s line-endings work). Tests and selftest pass; a fresh qa-peer is checking it; then Lauren merges.
+(none)
 
 ## Ready
 
