@@ -6,7 +6,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-(none)
+- Run the trial on the remote desktop, when it suits ([012](chunks/012-remote-desktop-trial.md)). The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 
 ## In progress
 
@@ -14,7 +14,7 @@ Current state only. Git history records what happened.
 
 ## Ready
 
-- [012](chunks/012-remote-desktop-trial.md): trial on the remote desktop. Lauren's. The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
+(none)
 
 ## Done
 
