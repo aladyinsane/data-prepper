@@ -1,4 +1,4 @@
-Tier: Active
+Tier: Parked
 
 # Status
 
@@ -6,7 +6,7 @@ Current state only. Git history records what happened.
 
 ## Waiting on Lauren
 
-- At work: Run the trial on the remote desktop, when it suits ([012](chunks/012-remote-desktop-trial.md)). The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
+(none)
 
 ## In progress
 
@@ -14,7 +14,9 @@ Current state only. Git history records what happened.
 
 ## Ready
 
+- Start here: pick one real question to answer on Harold, and fix only what gets in the way.
 - Record the source's release month in `download.json`, which the download step writes. Lauren decided on 2027-01-01 that `C:\data` folders use the download month and the release month goes in that file; today it only has the server's `Last-Modified`. First settle where the release month comes from.
+- At work: Run the trial on the remote desktop, only if you need this at work ([012](chunks/012-remote-desktop-trial.md)). The remote desktop has 203 GB free (Lauren, 2026-11-20); HCRIS FY2023 through all five stages makes a 7.4 GiB `work.db`. The repo is public, so it can be cloned there.
 
 ## Done
 
