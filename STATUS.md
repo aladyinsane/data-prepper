@@ -14,7 +14,7 @@ Current state only. Git history records what happened.
 
 ## Ready
 
-(none)
+- Record the source's release month in `download.json`, which the download step writes. Lauren decided on 2027-01-01 that `C:\data` folders use the download month and the release month goes in that file; today it only has the server's `Last-Modified`. First settle where the release month comes from.
 
 ## Done
 
